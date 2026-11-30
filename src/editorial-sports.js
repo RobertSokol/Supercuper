@@ -22,7 +22,7 @@ export async function mountEditorialSports(container, slug, language, text) {
             const score = flags.results && match.score ? ` · ${text(match.score.home)}–${text(match.score.away)}` : '';
             return `<li>${text(match.home)} – ${text(match.away)}${score}${start ? ` · ${text(start)}` : ''}${flags.schedule && match.pitch ? ` · ${text(match.pitch)}` : ''}</li>`;
           }).join('') : '';
-          const rows = flags.standings && pool.standings?.rows.map(row =>
+          const rows = flags.results && flags.standings && pool.standings?.rows.map(row =>
             `<tr><td>${text(row.team)}</td><td>${text(row.points)}</td></tr>`).join('');
           return `<details><summary>${text(pool.name)}</summary>
             ${teams.length ? `<p>${copy.teams} · ${teams.map(text).join(', ')}</p>` : ''}
@@ -33,7 +33,7 @@ export async function mountEditorialSports(container, slug, language, text) {
       }).join('');
       const qualified = flags.qualification && group.qualifiedTeams?.length
         ? `<p>${copy.qualified} · ${group.qualifiedTeams.map(text).join(', ')}</p>` : '';
-      const ranks = flags.ranking && group.ranking?.length ? `<h4>${copy.ranks}</h4><ul>${group.ranking.map(row =>
+      const ranks = flags.results && flags.ranking && group.ranking?.length ? `<h4>${copy.ranks}</h4><ul>${group.ranking.map(row =>
         `<li>${text(row.first)}${row.last === row.first ? '' : `–${text(row.last)}`} · ${text(row.team)}</li>`).join('')}</ul>` : '';
       return phases || qualified || ranks ? `<div><h3>${text(group.name)}</h3>${phases}${qualified}${ranks}</div>` : '';
     }).join('');
