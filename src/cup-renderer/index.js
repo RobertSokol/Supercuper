@@ -43,7 +43,7 @@ const detailHeader = `
   </header>`;
 
 
-const escapeCupContent = (value = '') => String(value).replace(/[&<>"']/g, (character) => ({
+export const escapeCupContent = (value = '') => String(value).replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[character]));
 
@@ -188,8 +188,8 @@ export function renderEditorialCup(artifact, { language = 'sv', preview = false 
   const dateLabel = date.precision === 'date' ? [date.startsOn, date.endsOn].filter((value, i, arr) => arr.indexOf(value) === i).join(' – ')
     : date.precision === 'month' ? new Intl.DateTimeFormat(lang, {month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(date.year, date.month - 1)))
       : date.precision === 'year' ? String(date.year) : '';
-  const action = c.registration.status === 'open' && c.registration.mode === 'external' && safeCupUrl(c.registration.action?.href);
-  const label = action ? local(c.registration.action.label) : c.registration.status === 'open'
+  const action = artifact.visibility === 'published' && c.registration.status === 'open' && c.registration.mode === 'external' && safeCupUrl(c.registration.action?.href);
+  const label = action ? local(c.registration.action.label) : artifact.visibility !== 'archived' && c.registration.status === 'open'
     ? lang === 'en' ? 'Registration' : 'Anmälan' : lang === 'en' ? 'Registration closed' : 'Anmälan stängd';
   const registrationMarkup = action && !preview
     ? `<a class="cup-interest" href="${escapeCupContent(action)}">${escapeCupContent(label)} ${arrow}</a>`

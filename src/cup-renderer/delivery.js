@@ -12,19 +12,31 @@ export async function verifyPayload(value, hash, domain) {
   return Array.from(digest, (byte) => byte.toString(16).padStart(2,'0')).join('') === hash.value;
 }
 
-export async function loadDeliveredCup(slug, fetchJson = async (path) => {
+export async function fetchDeliveryJson(path) {
   const response = await fetch(path, { redirect: 'error' });
   if (response.status === 404) return undefined;
   if (!response.ok) throw Error('Cup content unavailable');
   // Vite's local history fallback may answer missing data with HTML.
   if (!response.headers.get('content-type')?.includes('json')) return undefined;
   return response.json();
-}) {
+}
+
+export async function loadTournamentManifest(fetchJson = fetchDeliveryJson) {
+  const manifest = await fetchJson('/data/manifest.json');
+  if (!manifest) return undefined;
+  if (manifest.schemaVersion !== 1 || manifest.format !== 'scm-tournament-manifest' || !Array.isArray(manifest.entries) ||
+      (manifest.withdrawnSlugs !== undefined && !Array.isArray(manifest.withdrawnSlugs))) throw Error('Unsupported tournament manifest');
+  const slugs = [...manifest.entries.map(entry => entry.slug), ...(manifest.withdrawnSlugs ?? [])];
+  if (new Set(slugs).size !== slugs.length || slugs.some(slug => typeof slug !== 'string' || !/^[a-z0-9][a-z0-9-]{1,79}$/.test(slug)))
+    throw Error('Invalid tournament manifest identity');
+  return manifest;
+}
+
+export async function loadDeliveredCup(slug, fetchJson = fetchDeliveryJson, global) {
+
   if (!/^[a-z0-9][a-z0-9-]{1,79}$/.test(slug)) return undefined;
-  const global = await fetchJson('/data/manifest.json');
+  global ??= await loadTournamentManifest(fetchJson);
   if (!global) return undefined;
-  if (global.schemaVersion !== 1 || global.format !== 'scm-tournament-manifest' || !Array.isArray(global.entries))
-    throw Error('Unsupported tournament manifest');
   const entry = global.entries.find((value) => value.slug === slug);
   if (!entry) return undefined;
   const path = `/data/cups/${slug}/manifest.json`;

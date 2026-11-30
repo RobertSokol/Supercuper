@@ -1,6 +1,7 @@
-import { loadDeliveredCup } from './cup-renderer/delivery.js';
+import { loadDeliveredCup, loadTournamentManifest } from './cup-renderer/delivery.js';
 import './cup-renderer/style.css';
-import { detailHeader, faqMarkupFor, footerMarkup, priorityMarkup, renderCupPage, renderEditorialCup } from './cup-renderer/index.js';
+import { editorialCalendar } from './editorial-calendar.js';
+import { escapeCupContent, detailHeader, faqMarkupFor, footerMarkup, priorityMarkup, renderCupPage, renderEditorialCup } from './cup-renderer/index.js';
 import { initializeLanguage, language } from './i18n.js';
 import { competitionRulesHtml } from './competitionRules.js';
 import { currentCups, isCupRegistrationOpen, nextStockholmMidnight } from './cupDates.js';
@@ -85,17 +86,18 @@ const blixtClubs = [
 ];
 const clubLogoCards = blixtClubs.map(([name, file]) => `<div class="club-logo-card"><img src="/logos/clubs/${file}.webp" alt="${name} logotyp" draggable="false" /><span>${name}</span></div>`).join('');
 const renderCupCards = (visibleCups) => visibleCups.map((cup) => `
-  <a class="cup-card" href="/cuper/${cup.slug}" aria-label="Läs mer om ${cup.title}">
+  <a class="cup-card" href="${cup.href || `/cuper/${cup.slug}`}" aria-label="Läs mer om ${escapeCupContent(cup.title)}">
     <div class="cup-visual ${cup.logos ? 'co-brand' : cup.artwork ? 'cup-artwork' : cup.logo ? 'cup-logo' : ''}">
-      ${cup.logos ? cup.logos.map((logo, index) => `<img src="${logo}" alt="${index === 0 ? 'Super Cuper logotyp' : 'AS Solna FF logotyp'}" loading="lazy" />`).join('<i aria-hidden="true">×</i>') : `<img src="${cup.cardLogo || cup.logo || cup.image}" alt="${cup.logo ? `${cup.title} logotyp` : `Fotboll under ${cup.title}`}" loading="lazy" />`}
+      ${cup.logos ? cup.logos.map((logo, index) => `<img src="${logo}" alt="${index === 0 ? 'Super Cuper logotyp' : 'AS Solna FF logotyp'}" loading="lazy" />`).join('<i aria-hidden="true">×</i>') : `<img src="${cup.cardLogo || cup.logo || cup.image || "/images/social-supercuper.png"}" alt="${escapeCupContent(cup.imageAlt || (cup.logo ? `${escapeCupContent(cup.title)} logotyp` : `Fotboll under ${escapeCupContent(cup.title)}`))}" loading="lazy" />`}
     </div>
     <div class="cup-details">
-      <h3>${cup.title}</h3>
+      <h3>${escapeCupContent(cup.title)}</h3>
       <dl>
-        <div><dt>Var</dt><dd>${cup.place}</dd></div>
-        <div><dt>När</dt><dd>${cup.date}</dd></div>
-        <div><dt>Åldrar</dt><dd>${cup.ages}</dd></div>
-        <div><dt>Spelform</dt><dd>${cup.format}</dd></div>
+        <div><dt>Var</dt><dd>${escapeCupContent(cup.place)}</dd></div>
+        <div><dt>När</dt><dd>${escapeCupContent(cup.date)}</dd></div>
+        <div><dt>Åldrar</dt><dd>${escapeCupContent(cup.ages)}</dd></div>
+        <div><dt>Spelform</dt><dd>${escapeCupContent(cup.format)}</dd></div>
+        ${cup.registration ? `<div><dt>${language === 'en' ? 'Registration' : 'Anmälan'}</dt><dd>${registrationLabel(cup.registration)}</dd></div>` : ''}
         ${cup.cohost ? `<div><dt>Medarrangör</dt><dd>${cup.cohost}</dd></div>` : ''}
       </dl>
       <span class="cup-more">Läs mer ${arrow}</span>
@@ -104,10 +106,27 @@ const renderCupCards = (visibleCups) => visibleCups.map((cup) => `
 const renderCupRail = (visibleCups) => visibleCups.length
   ? renderCupCards(visibleCups)
   : '<p class="cups-empty">Fler cuper publiceras snart.</p>';
-const initialVisibleCups = currentCups(cups);
-const cupCards = renderCupRail(initialVisibleCups);
+const registrationLabel = status => (language === 'en' ? {
+  open: 'Open', closed: 'Closed', upcoming: 'Coming soon',
+} : {open: 'Öppen', closed: 'Stängd', upcoming: 'Öppnar senare'})[status] ?? '–';
 
-const homeMarkup = `
+function listings(manifest, now) {
+  const managed = new Set([...(manifest?.entries.map(entry => entry.slug) ?? []), ...(manifest?.withdrawnSlugs ?? [])]);
+  const legacy = cups.filter(cup => !managed.has(cup.slug));
+  const editorial = editorialCalendar(manifest, language, now);
+  const active = editorial.filter(cup => cup.status === 'upcoming' || cup.status === 'ongoing');
+  const sections = language === 'en'
+    ? {upcoming: 'Upcoming', ongoing: 'In progress', completed: 'Completed', archived: 'Archived'}
+    : {upcoming: 'Kommande', ongoing: 'Pågående', completed: 'Avslutade', archived: 'Arkiverade'};
+  const overview = Object.entries(sections).map(([status, label]) => {
+    const matches = editorial.filter(cup => cup.status === status &&
+      (status === 'archived' || cup.lists.calendar || cup.lists.overview));
+    return matches.length ? `<section><h3>${label}</h3><div class="cups-rail">${renderCupCards(matches)}</div></section>` : '';
+  }).join('');
+  return {home: renderCupRail([...currentCups(legacy, now), ...active.filter(cup => cup.lists.homepage)]), overview};
+}
+
+const homeMarkup = ({home}) => `
   <a class="skip-link" href="#top">Hoppa till innehållet</a>
   <div class="topline">Kvalitet · utveckling · fotboll tillsammans</div>
   <header class="header">
@@ -137,7 +156,8 @@ const homeMarkup = `
       <div class="cups-heading">
         <div><p class="section-label">Kalender</p><h2>Kommande cuper<br /><span>&amp; matchcamper</span></h2></div>
       </div>
-      <div class="cups-rail" aria-label="Planerade cuper">${cupCards}</div>
+      <div class="cups-rail" aria-label="Planerade cuper">${home}</div>
+      <a class="cup-more" href="/cuper/">${language === "en" ? "Full cup calendar" : "Hela cupkalendern"} ${arrow}</a>
     </section>
     <section id="super-tv" class="tv-teaser"><div class="wrap"><p class="section-label light">Super-TV</p><h2>Matcherna.<br />Minnena. <em>Snart här.</em></h2><p>Livesändningar, repriser och höjdpunkter från våra cuper samlas på ett ställe.</p></div></section>
   </main>
@@ -530,15 +550,19 @@ const cupPageTemplate = (cup) => {
 };
 
 async function startSite() {
-const slug = decodeURIComponent(window.location.pathname).match(/^\/cuper\/([^/]+)\/?$/)?.[1];
-const activeCup = cups.find((cup) => cup.slug === slug);
-let delivered, deliveryFailed = false;
-if (slug) {
-  try { delivered = await loadDeliveredCup(slug); }
-  catch { deliveryFailed = true; }
-}
+const slug = window.location.pathname.match(/^\/cuper\/([a-z0-9-]+)\/?$/)?.[1];
+let manifest, delivered, deliveryFailed = false;
+try {
+  manifest = await loadTournamentManifest();
+  if (slug && manifest?.entries.some(entry => entry.slug === slug))
+    delivered = await loadDeliveredCup(slug, undefined, manifest);
+} catch { deliveryFailed = true; }
+const managedSlug = manifest?.entries.some(entry => entry.slug === slug) || manifest?.withdrawnSlugs?.includes(slug);
+const activeCup = !managedSlug && cups.find(cup => cup.slug === slug);
 const editorialLanguage = language;
 
+const isCalendarPage = /^\/cuper\/?$/.test(window.location.pathname);
+const calendarMarkup = () => `${detailHeader}<main id="top" class="cups-section"><h1>${language === "en" ? "Cup calendar" : "Cupkalender"}</h1><div class="editorial-calendar">${listings(manifest).overview}</div></main>${detailFooter}`;
 const isPriorityPage = /^\/fortur\/?$/.test(window.location.pathname);
 const requestedCup = cups.find((cup) => cup.slug === new URLSearchParams(window.location.search).get('cup'));
 const isInformationPage = /^\/information\/?$/.test(window.location.pathname);
@@ -548,7 +572,7 @@ const isCompetitionRulesPage = /^\/tavlingsbestammelser\/?$/.test(window.locatio
 const isPrivacyPage = /^\/integritet\/?$/.test(window.location.pathname);
 const isTermsPage = /^\/villkor\/?$/.test(window.location.pathname);
 if (isInformationPage) window.location.replace('/');
-document.querySelector('#app').innerHTML = isPriorityPage ? priorityPage : isInformationPage ? informationPage : isAboutPage ? aboutPage : isValuesPage ? valuePage : isCompetitionRulesPage ? competitionRulesPage : isPrivacyPage ? privacyPage : isTermsPage ? termsPage : delivered ? renderEditorialCup(delivered,{language:editorialLanguage}) : deliveryFailed ? `${detailHeader}<main id="top" class="wrap"><p>Turneringsinformationen är tillfälligt otillgänglig.</p></main>${detailFooter}` : activeCup ? cupPageTemplate(activeCup) : homeMarkup;
+document.querySelector('#app').innerHTML = isCalendarPage ? calendarMarkup() : isPriorityPage ? priorityPage : isInformationPage ? informationPage : isAboutPage ? aboutPage : isValuesPage ? valuePage : isCompetitionRulesPage ? competitionRulesPage : isPrivacyPage ? privacyPage : isTermsPage ? termsPage : delivered ? renderEditorialCup(delivered,{language:editorialLanguage}) : slug && deliveryFailed ? `${detailHeader}<main id="top" class="wrap"><p>Turneringsinformationen är tillfälligt otillgänglig.</p></main>${detailFooter}` : activeCup ? cupPageTemplate(activeCup) : slug ? `${detailHeader}<main id="top" class="wrap"><p>${editorialLanguage === "en" ? "Cup page unavailable." : "Cupsidan är inte tillgänglig."}</p></main>${detailFooter}` : homeMarkup(listings(manifest));
 if (activeCup) {
   document.title = `${activeCup.title} — Super Cuper`;
   document.querySelector('meta[name="description"]')?.setAttribute('content', `${activeCup.title}: ${activeCup.date}, ${activeCup.place}. Åldrar ${activeCup.ages}, spelform ${activeCup.format}.`);
@@ -875,7 +899,8 @@ if (priorityForm) {
   });
 }
 
-const rail = document.querySelector('.cups-rail');
+const rail = document.querySelector('#arrangemang .cups-rail');
+const overview = document.querySelector('.editorial-calendar');
 const refreshCupInterestControls = (now) => {
   document.querySelectorAll('[data-cup-interest]').forEach((control) => {
     const cup = cups.find(({ slug: cupSlug }) => cupSlug === control.dataset.cupInterest);
@@ -890,9 +915,10 @@ const refreshCupInterestControls = (now) => {
 };
 const refreshCupAvailability = () => {
   const now = new Date();
-  if (rail) {
-    const visibleCups = currentCups(cups, now);
-    rail.innerHTML = renderCupRail(visibleCups);
+  if (rail || overview) {
+    const next = listings(manifest, now);
+    if (rail) rail.innerHTML = next.home;
+    if (overview) overview.innerHTML = next.overview;
   }
   refreshCupInterestControls(now);
   if (requestedCup && priorityForm && !isCupRegistrationOpen(requestedCup, now)) closeCupRegistration(requestedCup);
