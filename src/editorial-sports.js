@@ -1,0 +1,44 @@
+export async function mountEditorialSports(container, slug, language, text) {
+  const copy = language === 'en'
+    ? {sports:'Fixtures and results', teams:'Teams', points:'Points', ranks:'Final ranking', qualified:'Qualified teams', date:'Time to be announced'}
+    : {sports:'Spelschema och resultat', teams:'Lag', points:'Poäng', ranks:'Slutplacering', qualified:'Kvalificerade lag', date:'Tid meddelas'};
+  try {
+    const response = await fetch(`/public/cups/v1/${encodeURIComponent(slug)}/sports`, {
+      headers:{Accept:'application/json'}, redirect:'error', signal:AbortSignal.timeout(4000),
+    });
+    if (!response.ok || !response.headers.get('content-type')?.includes('json')) return;
+    const {data} = await response.json();
+    if (!data?.classes?.length) return;
+    const date = new Intl.DateTimeFormat(language, {
+      dateStyle:'short',timeStyle:'short',timeZone:data.tournament.timezone,
+    });
+    const classes = data.classes.map(group => {
+      const flags = group.channels;
+      const phases = group.phases.map(phase => {
+        const pools = phase.pools.map(pool => {
+          const teams = [...new Set(pool.matches.flatMap(match => [match.home, match.away]))];
+          const schedule = flags.schedule || flags.results ? pool.matches.map(match => {
+            const start = flags.schedule ? match.scheduledAt ? date.format(new Date(match.scheduledAt)) : copy.date : '';
+            const score = flags.results && match.score ? ` · ${text(match.score.home)}–${text(match.score.away)}` : '';
+            return `<li>${text(match.home)} – ${text(match.away)}${score}${start ? ` · ${text(start)}` : ''}${flags.schedule && match.pitch ? ` · ${text(match.pitch)}` : ''}</li>`;
+          }).join('') : '';
+          const rows = flags.standings && pool.standings?.rows.map(row =>
+            `<tr><td>${text(row.team)}</td><td>${text(row.points)}</td></tr>`).join('');
+          return `<details><summary>${text(pool.name)}</summary>
+            ${teams.length ? `<p>${copy.teams} · ${teams.map(text).join(', ')}</p>` : ''}
+            ${schedule ? `<ul>${schedule}</ul>` : ''}
+            ${rows ? `<table><thead><tr><th>${copy.teams}</th><th>${copy.points}</th></tr></thead><tbody>${rows}</tbody></table>` : ''}</details>`;
+        }).join('');
+        return pools ? `<h4>${text(phase.name)}</h4>${pools}` : '';
+      }).join('');
+      const qualified = flags.qualification && group.qualifiedTeams?.length
+        ? `<p>${copy.qualified} · ${group.qualifiedTeams.map(text).join(', ')}</p>` : '';
+      const ranks = flags.ranking && group.ranking?.length ? `<h4>${copy.ranks}</h4><ul>${group.ranking.map(row =>
+        `<li>${text(row.first)}${row.last === row.first ? '' : `–${text(row.last)}`} · ${text(row.team)}</li>`).join('')}</ul>` : '';
+      return phases || qualified || ranks ? `<div><h3>${text(group.name)}</h3>${phases}${qualified}${ranks}</div>` : '';
+    }).join('');
+    if (classes) container.insertAdjacentHTML('beforeend', `<section class="wrap editorial-sports"><h2>${copy.sports}</h2>${classes}</section>`);
+  } catch {
+    // Editorial publication remains readable while sports delivery is unavailable.
+  }
+}

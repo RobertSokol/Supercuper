@@ -2,6 +2,7 @@ import { loadDeliveredCup, loadTournamentManifest } from './cup-renderer/deliver
 import './cup-renderer/style.css';
 import { editorialCalendar } from './editorial-calendar.js';
 import { mountEditorialRegistration } from './editorial-registration.js';
+import { mountEditorialSports } from './editorial-sports.js';
 import { escapeCupContent, detailHeader, faqMarkupFor, footerMarkup, priorityMarkup, renderCupPage, renderEditorialCup } from './cup-renderer/index.js';
 import { initializeLanguage, language } from './i18n.js';
 import { competitionRulesHtml } from './competitionRules.js';
@@ -590,6 +591,7 @@ if (activeCup) {
   document.querySelector('meta[name="description"]')?.setAttribute('content', `${activeCup.title}: ${activeCup.date}, ${activeCup.place}. Åldrar ${activeCup.ages}, spelform ${activeCup.format}.`);
 }
 if (delivered) {
+  void mountEditorialSports(document.querySelector("main.cup-page"), delivered.slug, editorialLanguage, escapeCupContent);
   const localized = (value) => value[editorialLanguage] || value.sv;
   document.title = localized(delivered.content.seo.title);
   document.querySelector('meta[name="description"]')?.setAttribute('content', localized(delivered.content.seo.description));
