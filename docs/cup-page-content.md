@@ -1,6 +1,8 @@
 # Cup page content model
 
-All seven `/cuper/:slug` routes use the same `cupPageTemplate(cup)` renderer in `src/main.js`. Cup-specific content is configuration; it does not select a separate page design. The configuration is the intended boundary for future Super Cup Manager (SCM) administration. No SCM, Supabase, Worker, or Resend integration is implemented.
+The seven legacy cup routes and editorial cup routes use the renderer and stylesheet in `src/cup-renderer/`. Super Cup Manager distributes the same files, brand assets and fonts from a pinned Git commit using its `scripts/sync-supercuper-renderer.sh`. Keep the renderer compatible with the supported editorial schema when updating either application.
+
+For `/cuper/{slug}/`, the site resolves editorial pages through `/data/manifest.json`, then loads the matching `/data/cups/{slug}/manifest.json` and `editorial.json`. It verifies the versioned canonical hashes before rendering. An entry for an archived edition still resolves directly. The current legacy data below is used for legacy routes without an editorial entry. The home page and sitemap still use their existing sources.
 
 ## Current ownership
 
@@ -9,7 +11,7 @@ All seven `/cuper/:slug` routes use the same `cupPageTemplate(cup)` renderer in 
 | Cup identity, date, place, age groups, format, card art | `cups` array in `src/main.js` | Shared home cards and all seven detail routes |
 | Cup-specific hero, intro, fact rows, tournament copy, guarantee, phases, awards, rules, FAQ, CTA label, and optional Blixt schedule | `cupPageContentOverrides[slug]` | Merged into `cupPageContentBySlug`; rendered by `cupPageTemplate(cup)` |
 | Registration status and CTA destination | `src/cupRegistrations.js`, `src/cupDates.js`, `cupInterestMarkup()` | Shared hero CTA; closed cups render a disabled label and open cups link to `/fortur?cup=<slug>` |
-| Shared hero, intro, fact panel, collage area, guarantee/fase styling | `cupPageTemplate(cup)` and `src/style.css` | Same structure and visual system across all seven cups; optional content is omitted when absent |
+| Shared hero, intro, fact panel, collage area, guarantee/fase styling | `cupPageTemplate(cup)` and `src/cup-renderer/style.css` | Same structure and visual system across all seven cups; optional content is omitted when absent |
 | Blixt schedule, expandable schedule, and club rail | `blixtExtraSections()` | Optional Blixt-specific content within the shared cup-page shell; existing interactions remain enabled |
 | Lodging options | `cupSupplementContent[slug].lodging` | `lodgingSectionMarkup()`; disabled by default and omitted when disabled or without published items |
 | Intro collage | `cupPageContentOverrides[slug].introPhotos` | `.cup-intro-photo-grid`; configured only for Super Five |
