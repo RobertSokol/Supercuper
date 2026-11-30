@@ -185,27 +185,46 @@ export function renderEditorialCup(artifact, { language = 'sv', preview = false 
   const c = artifact.content;
   const facts = c.competitionFacts;
   const date = facts.date;
-  const dateLabel = date.precision === 'date' ? [date.startsOn, date.endsOn].filter((value, i, arr) => arr.indexOf(value) === i).join(' – ')
-    : date.precision === 'month' ? new Intl.DateTimeFormat(lang, {month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(date.year, date.month - 1)))
-      : date.precision === 'year' ? String(date.year) : '';
+  const dateFormatter = new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'sv-SE', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  });
+  const dateLabel = date.precision === 'date'
+    ? [...new Set([date.startsOn, date.endsOn])].map(day => dateFormatter.format(new Date(day + 'T00:00:00Z'))).join(' – ')
+    : date.precision === 'month'
+      ? new Intl.DateTimeFormat(lang, {month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(date.year, date.month - 1)))
+      : date.precision === 'year' ? String(date.year) : lang === 'en' ? 'Date to be announced' : 'Datum meddelas';
+  const timing = date.precision !== 'unknown' && date.informationStatus !== 'confirmed'
+    ? (lang === 'en' ? 'Provisional: ' : 'Preliminärt: ') + dateLabel : dateLabel;
   const open = artifact.visibility === 'published' && c.registration.status === 'open';
   const internal = ['registration', 'interest'].includes(c.registration.mode);
   const action = open && (internal
     ? `/fortur/?cup=${encodeURIComponent(artifact.slug)}&form=${c.registration.mode}`
     : c.registration.mode === 'external' && safeCupUrl(c.registration.action?.href));
+  const registrationLabels = lang === 'en'
+    ? {closed:'Registration closed',comingSoon:'Registration opens later',soldOut:'Fully booked'}
+    : {closed:'Anmälan stängd',comingSoon:'Anmälan öppnar senare',soldOut:'Fullbokat'};
   const label = action && internal ? c.registration.mode === 'interest'
-    ? lang === 'en' ? 'Express interest' : 'Anmäl intresse'
-    : lang === 'en' ? 'Register a team' : 'Anmäl ett lag'
-    : action ? local(c.registration.action.label) : artifact.visibility !== 'archived' && c.registration.status === 'open'
-    ? lang === 'en' ? 'Registration' : 'Anmälan' : lang === 'en' ? 'Registration closed' : 'Anmälan stängd';
+      ? lang === 'en' ? 'Express interest' : 'Anmäl intresse'
+      : lang === 'en' ? 'Register a team' : 'Anmäl ett lag'
+    : action ? local(c.registration.action.label)
+      : registrationLabels[artifact.visibility === 'archived' ? 'closed' : c.registration.status] ?? registrationLabels.closed;
   const registrationMarkup = action && !preview
     ? `<a class="cup-interest" href="${escapeCupContent(action)}">${escapeCupContent(label)} ${arrow}</a>`
     : `<span class="cup-interest" aria-disabled="true">${escapeCupContent(label)}</span>`;
+  const unknown = lang === 'en'
+    ? {place:'Venue to be announced',ages:'Age groups to be announced',format:'Format to be announced'}
+    : {place:'Plats meddelas',ages:'Åldersklass meddelas',format:'Spelform meddelas'};
   const cup = {
-    slug: artifact.slug, title: local(c.hero.title), date: dateLabel,
-    place: local(facts.venue?.publicName), ages: facts.classes.map((entry) => local(entry.publicLabel)).join(' · '),
-    format: [...new Set(facts.classes.map((entry) => `${entry.playersPerSide}v${entry.playersPerSide}`))].join(' · '),
+    slug: artifact.slug, title: local(c.hero.title), date: timing,
+    place: local(facts.venue?.publicName) || unknown.place,
+    ages: facts.classes.map(entry => local(entry.publicLabel)).join(' · ') || unknown.ages,
+    format: [...new Set(facts.classes.map(entry => `${entry.playersPerSide}v${entry.playersPerSide}`))].join(' · ') || unknown.format,
   };
+  const levels = [...new Set(facts.classes.map(entry => entry.level).filter(Boolean))];
+  const information = [
+    ...(levels.length ? [{label:lang === 'en' ? 'Level' : 'Nivå', value:levels.join(' · ')}] : []),
+    ...(facts.teamCount?.value ? [{label:lang === 'en' ? 'Number of teams' : 'Antal lag', value:String(facts.teamCount.value)}] : []),
+  ];
   const localized = lang === 'en'
     ? { where:'Venue', when:'Date', ages:'Age groups', format:'Format', info:'Information', tournament:'Tournament format', guarantee:'Match guarantee and playing time', faq:'Good to know' }
     : undefined;
@@ -218,7 +237,7 @@ export function renderEditorialCup(artifact, { language = 'sv', preview = false 
       heroLogo: c.hero.logo?.url, heroLogoAlt: local(c.hero.logo?.alt),
       heroSubtitle: local(c.hero.subtitle),
       introHeadingHtml: escapeCupContent(local(c.introduction.heading)), introHtml: rich(c.introduction.body,lang),
-      venueUrl: facts.venue?.mapUrl, formatHtml: rich(c.format.description,lang),
+      infoRows: information, venueUrl: facts.venue?.mapUrl, formatHtml: rich(c.format.description,lang),
       guaranteeHtml: facts.classes.map((entry) => `<p><strong>${escapeCupContent(local(entry.publicLabel))}</strong> · ${entry.periods} × ${entry.periodSeconds / 60} min${entry.minimumMatches ? ` · ${entry.minimumMatches} ${lang === 'en' ? 'matches' : 'matcher'}` : ''}</p>`).join('') + rich(c.format.guarantee,lang),
       awardsHtml: rich(c.format.awards,lang),
       phases: c.format.phases.map((phase) => ({label:escapeCupContent(local(phase.label)),title:escapeCupContent(local(phase.title)),descriptionHtml:rich(phase.description,lang)})),
