@@ -63,3 +63,11 @@ SCM should own per-cup enablement and published records. The page renderer remai
 - Super Eight and Super Nine show 16 and seven teams respectively.
 - Solna Mästerskapen retains only the existing confirmed age range and the note that venue, playing formats, and dates will be announced when finalized.
 - Each cup inherits shared FAQ content unless its configuration supplies its own questions. Optional content such as phases, collage, lodging, and gallery is omitted without leaving an empty section.
+
+## Legacy transition
+
+Keep the seven existing public cup paths until an SCM delivery has passed review for the same slug. The global manifest selects the delivered editorial page, and the renderer verifies its page manifest and editorial hashes. The home page and calendar keep one entry for each slug. An explicit withdrawal removes the static route and sitemap entry at the next build. Published assets referenced by earlier revisions remain available.
+
+The Phase 9 inventory compares both languages against the approved build, records the exact canonical URLs and reuses the original public image files as the import source. Import creates private drafts. The original links and public registrations remain the reference while required competition facts and rendering differences are reviewed. The Solna Blixt Camp schedule and club showcase need a separate sports mapping before that route can leave legacy ownership.
+
+Once each route has verified SCM delivery, remove its hardcoded card, copy overrides, translations and duplicate SEO entry together. Retire the corresponding legacy form destination only when the SCM registration mode and live eligibility are verified. Keep any shared image still referenced by the site or a historical release.
