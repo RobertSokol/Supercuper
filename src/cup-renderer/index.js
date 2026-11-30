@@ -193,8 +193,10 @@ export function renderEditorialCup(artifact, { language = 'sv', preview = false 
     : date.precision === 'month'
       ? new Intl.DateTimeFormat(lang, {month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(date.year, date.month - 1)))
       : date.precision === 'year' ? String(date.year) : lang === 'en' ? 'Date to be announced' : 'Datum meddelas';
-  const timing = date.precision !== 'unknown' && date.informationStatus !== 'confirmed'
-    ? (lang === 'en' ? 'Provisional: ' : 'Preliminärt: ') + dateLabel : dateLabel;
+  const precisionLabels = lang === 'en' ? {planned:'Planned: ',provisional:'Provisional: '}
+    : {planned:'Planerat: ',provisional:'Preliminärt: '};
+  const timing = date.precision === 'unknown' ? dateLabel
+    : (precisionLabels[date.informationStatus] || '') + dateLabel;
   const open = artifact.visibility === 'published' && c.registration.status === 'open';
   const internal = ['registration', 'interest'].includes(c.registration.mode);
   const action = open && (internal

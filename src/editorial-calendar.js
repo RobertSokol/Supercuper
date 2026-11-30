@@ -4,7 +4,9 @@ export function tournamentPeriod(date, language) {
   const format = (year, month) => new Intl.DateTimeFormat(language, {
     month: 'long', year: 'numeric', timeZone: 'UTC',
   }).format(new Date(Date.UTC(year, month - 1)));
-  const prefix = date.informationStatus === 'provisional' ? (language === 'en' ? 'Provisional: ' : 'Preliminärt: ') : '';
+  const labels = language === 'en' ? {planned:'Planned: ',provisional:'Provisional: '}
+    : {planned:'Planerat: ',provisional:'Preliminärt: '};
+  const prefix = labels[date.informationStatus] ?? '';
   if (date.precision === 'date') {
     return prefix + (date.startsOn === date.endsOn ? date.startsOn : `${date.startsOn} – ${date.endsOn}`);
   }
