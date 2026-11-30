@@ -175,6 +175,27 @@ function rich(value, lang) {
   }).join('');
 }
 
+function historicalMarkup(history, local, lang) {
+  if (!history) return '';
+  const label = value => escapeCupContent(local(value));
+  const schedule = history.sections.map(section => `<article class="age-column">
+    <header class="age-heading"><h3>${label(section.heading)}</h3></header>
+    <div class="groups">${section.groups.map(group => `<article><h3>${label(group.title)}</h3><ol>${group.teams.map(team => `<li>${escapeCupContent(team)}</li>`).join('')}</ol></article>`).join('')}</div>
+    <div class="schedule-grid">${section.schedule.map(table => `<div class="schedule-card"><h4>${label(table.title)}</h4><table>
+      <thead><tr><th>${lang === 'en' ? 'Time' : 'Tid'}</th><th>Match</th></tr></thead>
+      <tbody>${table.rows.map(row => `<tr><td>${escapeCupContent(row.time)}</td><td><span>${escapeCupContent(row.home)}</span><i>–</i><span>${escapeCupContent(row.away)}</span></td></tr>`).join('')}</tbody>
+    </table></div>`).join('')}</div>
+    ${section.info.map(item => `<p>${label(item)}</p>`).join('')}
+  </article>`).join('');
+  const clubs = history.clubs.map(club => {
+    const source = safeCupUrl(club.logo?.url);
+    return `<div class="club-logo-card">${source ? `<img src="${escapeCupContent(source)}" alt="${label(club.logo.alt)}" loading="lazy" />` : ''}<span>${escapeCupContent(club.name)}</span></div>`;
+  }).join('');
+  return `<section class="schedule-section"><div class="wrap"><div class="schedule-heading"><h2>${label(history.heading)}</h2>
+    <div>${history.info.map(item=>`<span>${label(item)}</span>`).join('')}</div></div><div class="age-schedules">${schedule}</div></div></section>
+    ${clubs ? `<section class="club-showcase"><div class="club-showcase-heading"><p>${label(history.clubHeading)}</p><span>${label(history.clubCaption)}</span></div><div class="club-logo-set">${clubs}</div></section>` : ''}`;
+}
+
 export function renderEditorialCup(artifact, { language = 'sv', preview = false } = {}) {
   if (artifact.schemaVersion !== 1) throw Error('Unsupported editorial version');
   const lang = language === 'en' ? 'en' : 'sv';
@@ -184,6 +205,7 @@ export function renderEditorialCup(artifact, { language = 'sv', preview = false 
   const photo = (image) => ({ src: image.url, alt: local(image.alt), position: point(image.focus), mobilePosition: point(image.mobileFocus) });
   const c = artifact.content;
   const facts = c.competitionFacts;
+  const source = c.sourceFacts;
   const date = facts.date;
   const dateFormatter = new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'sv-SE', {
     day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
@@ -218,12 +240,17 @@ export function renderEditorialCup(artifact, { language = 'sv', preview = false 
     : {place:'Plats meddelas',ages:'Åldersklass meddelas',format:'Spelform meddelas'};
   const cup = {
     slug: artifact.slug, title: local(c.hero.title), date: timing,
-    place: local(facts.venue?.publicName) || unknown.place,
-    ages: facts.classes.map(entry => local(entry.publicLabel)).join(' · ') || unknown.ages,
-    format: [...new Set(facts.classes.map(entry => `${entry.playersPerSide}v${entry.playersPerSide}`))].join(' · ') || unknown.format,
+    place: local(facts.venue?.publicName) || local(source?.venue) || unknown.place,
+    ages: facts.classes.map(entry => local(entry.publicLabel)).join(' · ') || local(source?.ages) || unknown.ages,
+    format: [...new Set(facts.classes.map(entry => `${entry.playersPerSide}v${entry.playersPerSide}`))].join(' · ') || local(source?.format) || unknown.format,
   };
   const levels = [...new Set(facts.classes.map(entry => entry.level).filter(Boolean))];
   const information = [
+    ...(source?.details ?? []).filter(row =>
+      !(row.label.sv === 'Nivå' && levels.length) &&
+      !(row.label.sv === 'Antal lag' && facts.teamCount?.value) &&
+      !(['Matcher','Matchgaranti'].includes(row.label.sv) && facts.classes.length)
+    ).map(row => ({label:local(row.label), value:local(row.value)})),
     ...(levels.length ? [{label:lang === 'en' ? 'Level' : 'Nivå', value:levels.join(' · ')}] : []),
     ...(facts.teamCount?.value ? [{label:lang === 'en' ? 'Number of teams' : 'Antal lag', value:String(facts.teamCount.value)}] : []),
   ];
@@ -239,6 +266,7 @@ export function renderEditorialCup(artifact, { language = 'sv', preview = false 
       heroLogo: c.hero.logo?.url, heroLogoAlt: local(c.hero.logo?.alt),
       heroSubtitle: local(c.hero.subtitle),
       introHeadingHtml: escapeCupContent(local(c.introduction.heading)), introHtml: rich(c.introduction.body,lang),
+      extraMarkup: c.history ? () => historicalMarkup(c.history, local, lang) : undefined,
       infoRows: information, venueUrl: facts.venue?.mapUrl, formatHtml: rich(c.format.description,lang),
       guaranteeHtml: facts.classes.map((entry) => `<p><strong>${escapeCupContent(local(entry.publicLabel))}</strong> · ${entry.periods} × ${entry.periodSeconds / 60} min${entry.minimumMatches ? ` · ${entry.minimumMatches} ${lang === 'en' ? 'matches' : 'matcher'}` : ''}</p>`).join('') + rich(c.format.guarantee,lang),
       awardsHtml: rich(c.format.awards,lang),

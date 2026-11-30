@@ -31,7 +31,7 @@ export async function mountEditorialRegistration(main, slug, mode, language, esc
   let live;
   try {
     live = await request({action:'read'});
-    if (live.mode !== mode || !live.classes?.length) throw Error('Registration unavailable');
+    if (live.mode !== mode || !Array.isArray(live.classes) || (mode === 'registration' && !live.classes.length)) throw Error('Registration unavailable');
   } catch {
     status.textContent = copy.unavailable;
     return;
@@ -41,9 +41,10 @@ export async function mountEditorialRegistration(main, slug, mode, language, esc
   const form = document.createElement('form');
   form.className = 'priority-form';
   form.innerHTML = `<h1>${copy.title[mode]} – ${escapeText(live.title)}</h1>
-    <label>${copy.className}<select name="classKey" required>
+    ${live.classes.length ? `<label>${copy.className}<select name="classKey" ${mode === "registration" ? "required" : ""}>
+      ${mode === "interest" ? `<option value="">${language === "en" ? "No class selected" : "Ingen vald klass"}</option>` : ""}
       ${live.classes.map(({key,label}) => `<option value="${escapeText(key)}">${escapeText(label)}</option>`).join('')}
-    </select></label>
+    </select></label>` : ""}
     ${field(copy.name,'contactName','text',120)}
     ${field(copy.email,'email','email',160)}
     ${field(copy.phone,'phone','tel',40)}
@@ -62,6 +63,7 @@ export async function mountEditorialRegistration(main, slug, mode, language, esc
     if (button.disabled) return;
     button.disabled = true;
     const values = Object.fromEntries(new FormData(form));
+    if (!values.classKey) delete values.classKey;
     try {
       const result = await request({...values, action:'submit', mode, attempt, consent: values.consent === 'on'});
       if (!result.received) throw Error('Registration unavailable');

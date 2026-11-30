@@ -591,7 +591,7 @@ if (activeCup) {
   document.querySelector('meta[name="description"]')?.setAttribute('content', `${activeCup.title}: ${activeCup.date}, ${activeCup.place}. Åldrar ${activeCup.ages}, spelform ${activeCup.format}.`);
 }
 if (delivered) {
-  void mountEditorialSports(document.querySelector("main.cup-page"), delivered.slug, editorialLanguage, escapeCupContent);
+  if (!delivered.content.history) void mountEditorialSports(document.querySelector("main.cup-page"), delivered.slug, editorialLanguage, escapeCupContent);
   const localized = (value) => value[editorialLanguage] || value.sv;
   document.title = localized(delivered.content.seo.title);
   const {seo} = delivered.content;
