@@ -594,7 +594,12 @@ if (delivered) {
   void mountEditorialSports(document.querySelector("main.cup-page"), delivered.slug, editorialLanguage, escapeCupContent);
   const localized = (value) => value[editorialLanguage] || value.sv;
   document.title = localized(delivered.content.seo.title);
-  document.querySelector('meta[name="description"]')?.setAttribute('content', localized(delivered.content.seo.description));
+  const {seo} = delivered.content;
+  document.querySelector('meta[name="description"]')?.setAttribute('content', localized(seo.description));
+  for (const [attribute, prefix] of [['property','og'], ['name','twitter']]) {
+    for (const key of ['title','description'])
+      document.querySelector(`meta[${attribute}="${prefix}:${key}"]`)?.setAttribute('content', localized(seo[key]));
+  }
   document.querySelector('link[rel="canonical"]')?.remove();
   const link = document.createElement('link');
   link.rel = 'canonical'; link.href = delivered.canonicalUrl; document.head.append(link);

@@ -45,6 +45,9 @@ const pageHtml = (route, title, description, seo) => {
       : { '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url, isPartOf: { '@type': 'WebSite', name: 'Super Cuper', url: origin } };
   return template
     .replace(/(<meta (?:property="og:image(?::secure_url)?"|name="twitter:image") content=")[^"]+/g, (match, prefix) => seo ? prefix + escapeHtml(seo.image) : match)
+    .replace(/(<meta property="og:image:type" content=")[^"]+/, (match, prefix) => seo ? prefix + 'image/webp' : match)
+    .replace(/(<meta (?:property="og:image:alt"|name="twitter:image:alt") content=")[^"]+/g, (match, prefix) => seo ? prefix + escapeHtml(seo.imageAlt) : match)
+    .replace(/<meta property="og:image:(?:width|height)" content="[^"]*" \/>/g, match => seo ? '' : match)
     .replace('</head>', seo ? `<link rel="alternate" hreflang="sv" href="${url}" /><link rel="alternate" hreflang="en" href="${url}?lang=en" /></head>` : '</head>')
     .replace(/<title>.*?<\/title>/, () => `<title>${escapeHtml(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*" \/>/, () => `<meta name="description" content="${escapeHtml(description)}" />`)
@@ -70,7 +73,7 @@ for (const entry of manifest?.entries ?? []) {
   if (artifact.canonicalUrl !== `${origin}/${route}/` ||
       !new RegExp('^/data/cups/' + entry.slug + '/media/[a-f0-9]{64}\\.webp$').test(seo.socialImage.url))
     throw Error('Invalid editorial SEO metadata');
-  output.push([route, seo.title.sv, seo.description.sv, {image: origin + seo.socialImage.url}]);
+  output.push([route, seo.title.sv, seo.description.sv, {image: origin + seo.socialImage.url, imageAlt: seo.socialImage.alt.sv}]);
 }
 
 for (const [route, title, description, seo] of output) {
