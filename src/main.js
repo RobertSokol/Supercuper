@@ -4,7 +4,7 @@ import { editorialCalendar } from './editorial-calendar.js';
 import { escapeCupContent, detailHeader, faqMarkupFor, footerMarkup, priorityMarkup, renderCupPage, renderEditorialCup } from './cup-renderer/index.js';
 import { initializeLanguage, language } from './i18n.js';
 import { competitionRulesHtml } from './competitionRules.js';
-import { currentCups, isCupRegistrationOpen, nextStockholmMidnight } from './cupDates.js';
+import { currentCups, isCupRegistrationOpen, nextStockholmMidnight, stockholmDateKey } from './cupDates.js';
 import { cupRegistrations } from './cupRegistrations.js';
 
 const cupRegistrationsBySlug = new Map(cupRegistrations.map((cup) => [cup.slug, cup]));
@@ -107,10 +107,10 @@ const renderCupRail = (visibleCups) => visibleCups.length
   ? renderCupCards(visibleCups)
   : '<p class="cups-empty">Fler cuper publiceras snart.</p>';
 const registrationLabel = status => (language === 'en' ? {
-  open: 'Open', closed: 'Closed', upcoming: 'Coming soon',
-} : {open: 'Öppen', closed: 'Stängd', upcoming: 'Öppnar senare'})[status] ?? '–';
+  open: 'Open', closed: 'Closed', comingSoon: 'Coming soon', soldOut: 'Sold out',
+} : {open: 'Öppen', closed: 'Stängd', comingSoon: 'Öppnar senare', soldOut: 'Fullbokad'})[status] ?? '–';
 
-function listings(manifest, now) {
+function listings(manifest, now = new Date()) {
   const managed = new Set([...(manifest?.entries.map(entry => entry.slug) ?? []), ...(manifest?.withdrawnSlugs ?? [])]);
   const legacy = cups.filter(cup => !managed.has(cup.slug));
   const editorial = editorialCalendar(manifest, language, now);
@@ -118,8 +118,13 @@ function listings(manifest, now) {
   const sections = language === 'en'
     ? {upcoming: 'Upcoming', ongoing: 'In progress', completed: 'Completed', archived: 'Archived'}
     : {upcoming: 'Kommande', ongoing: 'Pågående', completed: 'Avslutade', archived: 'Arkiverade'};
+  const today = stockholmDateKey(now);
+  const legacyOverview = legacy.map(cup => ({
+    ...cup, status: cup.endDate && cup.endDate < today ? 'completed' : 'upcoming',
+    lists: {calendar: true, overview: true},
+  }));
   const overview = Object.entries(sections).map(([status, label]) => {
-    const matches = editorial.filter(cup => cup.status === status &&
+    const matches = [...legacyOverview, ...editorial].filter(cup => cup.status === status &&
       (status === 'archived' || cup.lists.calendar || cup.lists.overview));
     return matches.length ? `<section><h3>${label}</h3><div class="cups-rail">${renderCupCards(matches)}</div></section>` : '';
   }).join('');

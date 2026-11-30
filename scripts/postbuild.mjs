@@ -46,13 +46,13 @@ const pageHtml = (route, title, description, seo) => {
   return template
     .replace(/(<meta (?:property="og:image(?::secure_url)?"|name="twitter:image") content=")[^"]+/g, (match, prefix) => seo ? prefix + escapeHtml(seo.image) : match)
     .replace('</head>', seo ? `<link rel="alternate" hreflang="sv" href="${url}" /><link rel="alternate" hreflang="en" href="${url}?lang=en" /></head>` : '</head>')
-    .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
-    .replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${escapeHtml(description)}" />`)
-    .replace(/<meta property="og:title" content="[^"]*" \/>/, `<meta property="og:title" content="${escapeHtml(title)}" />`)
-    .replace(/<meta property="og:description" content="[^"]*" \/>/, `<meta property="og:description" content="${escapeHtml(description)}" />`)
-    .replace(/<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${url}" />`)
-    .replace(/<meta name="twitter:title" content="[^"]*" \/>/, `<meta name="twitter:title" content="${escapeHtml(title)}" />`)
-    .replace(/<meta name="twitter:description" content="[^"]*" \/>/, `<meta name="twitter:description" content="${escapeHtml(description)}" />`)
+    .replace(/<title>.*?<\/title>/, () => `<title>${escapeHtml(title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*" \/>/, () => `<meta name="description" content="${escapeHtml(description)}" />`)
+    .replace(/<meta property="og:title" content="[^"]*" \/>/, () => `<meta property="og:title" content="${escapeHtml(title)}" />`)
+    .replace(/<meta property="og:description" content="[^"]*" \/>/, () => `<meta property="og:description" content="${escapeHtml(description)}" />`)
+    .replace(/<meta property="og:url" content="[^"]*" \/>/, () => `<meta property="og:url" content="${url}" />`)
+    .replace(/<meta name="twitter:title" content="[^"]*" \/>/, () => `<meta name="twitter:title" content="${escapeHtml(title)}" />`)
+    .replace(/<meta name="twitter:description" content="[^"]*" \/>/, () => `<meta name="twitter:description" content="${escapeHtml(description)}" />`)
     .replace('</head>', `    <link rel="canonical" href="${url}" />\n    <script type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script>\n  </head>`);
 };
 
@@ -84,4 +84,4 @@ for (const [route, title, description, seo] of output) {
 }
 await writeFile('dist/404.html', pageHtml('', pages[0][1], pages[0][2]).replace('</head>', '<meta name="robots" content="noindex" /></head>'));
 await writeFile('dist/robots.txt', `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
-await writeFile('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${output.filter(([route]) => route !== 'fortur').map(([route]) => `  <url><loc>${origin}/${route ? `${route}/` : ''}</loc><lastmod>2026-10-04</lastmod></url>`).join('\n')}\n</urlset>\n`);
+await writeFile('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${output.filter(([route]) => route !== 'fortur').map(([route]) => `  <url><loc>${origin}/${route ? `${route}/` : ''}</loc></url>`).join('\n')}\n</urlset>\n`);
