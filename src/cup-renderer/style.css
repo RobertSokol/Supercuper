@@ -991,3 +991,7 @@ body:has(.schedule-modal[open]){overflow:hidden}
   .super-five-lodging-grid{grid-template-columns:minmax(0,1fr)}
   .super-five-lodging-heading h2{font-size:24px}
 }
+
+/* Editable articles use the published layout with an explicit empty-photo state. */
+.cup-intro-details-grid:not(:has(.cup-intro-visual-column)){grid-template-columns:minmax(0,1fr)}
+.super-five-lodging-heading>div:last-child{max-width:36rem}
