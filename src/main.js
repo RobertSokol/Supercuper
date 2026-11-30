@@ -1,6 +1,7 @@
 import { loadDeliveredCup, loadTournamentManifest } from './cup-renderer/delivery.js';
 import './cup-renderer/style.css';
 import { editorialCalendar } from './editorial-calendar.js';
+import { mountEditorialRegistration } from './editorial-registration.js';
 import { escapeCupContent, detailHeader, faqMarkupFor, footerMarkup, priorityMarkup, renderCupPage, renderEditorialCup } from './cup-renderer/index.js';
 import { initializeLanguage, language } from './i18n.js';
 import { competitionRulesHtml } from './competitionRules.js';
@@ -568,7 +569,11 @@ const editorialLanguage = language;
 
 const isCalendarPage = /^\/cuper\/?$/.test(window.location.pathname);
 const calendarMarkup = () => `${detailHeader}<main id="top" class="cups-section"><h1>${language === "en" ? "Cup calendar" : "Cupkalender"}</h1><div class="editorial-calendar">${listings(manifest).overview}</div></main>${detailFooter}`;
+const query = new URLSearchParams(window.location.search);
+const formMode = query.get('form');
 const isPriorityPage = /^\/fortur\/?$/.test(window.location.pathname);
+const isEditorialForm = isPriorityPage && ['interest', 'registration'].includes(formMode);
+const editorialFormMarkup = `${detailHeader}<main id="top" class="priority-page wrap"></main>${detailFooter}`;
 const requestedCup = cups.find((cup) => cup.slug === new URLSearchParams(window.location.search).get('cup'));
 const isInformationPage = /^\/information\/?$/.test(window.location.pathname);
 const isAboutPage = /^\/om-oss\/?$/.test(window.location.pathname);
@@ -577,7 +582,9 @@ const isCompetitionRulesPage = /^\/tavlingsbestammelser\/?$/.test(window.locatio
 const isPrivacyPage = /^\/integritet\/?$/.test(window.location.pathname);
 const isTermsPage = /^\/villkor\/?$/.test(window.location.pathname);
 if (isInformationPage) window.location.replace('/');
-document.querySelector('#app').innerHTML = isCalendarPage ? calendarMarkup() : isPriorityPage ? priorityPage : isInformationPage ? informationPage : isAboutPage ? aboutPage : isValuesPage ? valuePage : isCompetitionRulesPage ? competitionRulesPage : isPrivacyPage ? privacyPage : isTermsPage ? termsPage : delivered ? renderEditorialCup(delivered,{language:editorialLanguage}) : slug && deliveryFailed ? `${detailHeader}<main id="top" class="wrap"><p>Turneringsinformationen är tillfälligt otillgänglig.</p></main>${detailFooter}` : activeCup ? cupPageTemplate(activeCup) : slug ? `${detailHeader}<main id="top" class="wrap"><p>${editorialLanguage === "en" ? "Cup page unavailable." : "Cupsidan är inte tillgänglig."}</p></main>${detailFooter}` : homeMarkup(listings(manifest));
+document.querySelector('#app').innerHTML = isCalendarPage ? calendarMarkup() : isEditorialForm ? editorialFormMarkup : isPriorityPage ? priorityPage : isInformationPage ? informationPage : isAboutPage ? aboutPage : isValuesPage ? valuePage : isCompetitionRulesPage ? competitionRulesPage : isPrivacyPage ? privacyPage : isTermsPage ? termsPage : delivered ? renderEditorialCup(delivered,{language:editorialLanguage}) : slug && deliveryFailed ? `${detailHeader}<main id="top" class="wrap"><p>Turneringsinformationen är tillfälligt otillgänglig.</p></main>${detailFooter}` : activeCup ? cupPageTemplate(activeCup) : slug ? `${detailHeader}<main id="top" class="wrap"><p>${editorialLanguage === "en" ? "Cup page unavailable." : "Cupsidan är inte tillgänglig."}</p></main>${detailFooter}` : homeMarkup(listings(manifest));
+if (isEditorialForm)
+  void mountEditorialRegistration(document.querySelector("main"), query.get("cup"), formMode, language, escapeCupContent);
 if (activeCup) {
   document.title = `${activeCup.title} — Super Cuper`;
   document.querySelector('meta[name="description"]')?.setAttribute('content', `${activeCup.title}: ${activeCup.date}, ${activeCup.place}. Åldrar ${activeCup.ages}, spelform ${activeCup.format}.`);
