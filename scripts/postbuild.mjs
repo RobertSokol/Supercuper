@@ -37,12 +37,21 @@ const knownEvents = {
 const escapeHtml = (value) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const pageHtml = (route, title, description, seo) => {
   const url = `${origin}/${route ? `${route}/` : ''}`;
-  const organizer = { '@type': 'Organization', name: 'Super Cuper', url: origin, email: 'hej@supercuper.se' };
+  const org = seo?.organization;
+  const organizationName = org?.name?.sv || 'Super Cuper';
+  const organizer = {
+    '@type': 'Organization',
+    name: organizationName,
+    ...(org?.contact?.website ? { url: org.contact.website } : { url: origin }),
+    ...(org?.contact?.email ? { email: org.contact.email } : { email: 'hej@supercuper.se' }),
+    ...(org?.logo?.url ? { logo: new URL(org.logo.url, origin).href } : {}),
+    ...(org?.social?.instagram ? { sameAs: [org.social.instagram, org.social.facebook, org.social.tiktok].filter(Boolean) } : {}),
+  };
   const schema = route === ''
     ? { '@context': 'https://schema.org', ...organizer, logo: `${origin}/images/social-supercuper.png` }
     : knownEvents[route]
       ? { '@context': 'https://schema.org', ...knownEvents[route], url, organizer }
-      : { '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url, isPartOf: { '@type': 'WebSite', name: 'Super Cuper', url: origin } };
+      : { '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url, isPartOf: { '@type': 'WebSite', name: organizationName, url: org?.contact?.website || origin } };
   return template
     .replace(/(<meta (?:property="og:image(?::secure_url)?"|name="twitter:image") content=")[^"]+/g, (match, prefix) => seo ? prefix + escapeHtml(seo.image) : match)
     .replace(/(<meta property="og:image:type" content=")[^"]+/, (match, prefix) => seo ? prefix + 'image/webp' : match)
@@ -73,7 +82,7 @@ for (const entry of manifest?.entries ?? []) {
   if (artifact.canonicalUrl !== `${origin}/${route}/` ||
       !new RegExp('^/data/cups/' + entry.slug + '/media/[a-f0-9]{64}\\.webp$').test(seo.socialImage.url))
     throw Error('Invalid editorial SEO metadata');
-  output.push([route, seo.title.sv, seo.description.sv, {image: origin + seo.socialImage.url, imageAlt: seo.socialImage.alt.sv}]);
+  output.push([route, seo.title.sv, seo.description.sv, {image: origin + seo.socialImage.url, imageAlt: seo.socialImage.alt.sv, organization: artifact.organization}]);
 }
 
 for (const [route, title, description, seo] of output) {
