@@ -1,9 +1,11 @@
+const sportsApiOrigin = import.meta.env?.VITE_SCM_PUBLIC_API_ORIGIN ?? '';
+
 export async function mountEditorialSports(container, slug, language, text) {
   const copy = language === 'en'
     ? {sports:'Fixtures and results', teams:'Teams', points:'Points', ranks:'Final ranking', qualified:'Qualified teams', date:'Time to be announced'}
     : {sports:'Spelschema och resultat', teams:'Lag', points:'Poäng', ranks:'Slutplacering', qualified:'Kvalificerade lag', date:'Tid meddelas'};
   try {
-    const response = await fetch(`/public/cups/v1/${encodeURIComponent(slug)}/sports`, {
+    const response = await fetch(`${sportsApiOrigin}/public/cups/v1/${encodeURIComponent(slug)}/sports`, {
       headers:{Accept:'application/json'}, redirect:'error', signal:AbortSignal.timeout(4000),
     });
     if (!response.ok || !response.headers.get('content-type')?.includes('json')) return;
