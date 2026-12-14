@@ -100,6 +100,15 @@ export function initializeLanguage() {
   document.documentElement.lang = language === 'en' ? 'en-US' : 'sv';
   try { localStorage.setItem(languageKey, language); } catch { /* Storage may be disabled. */ }
 
+  document.querySelectorAll('[data-language]').forEach((control) => {
+    control.addEventListener('click', () => {
+      const url = new URL(window.location.href);
+      url.searchParams.set('lang', control.getAttribute('data-language'));
+      try { localStorage.setItem(languageKey, url.searchParams.get('lang')); } catch { /* Use the URL instead. */ }
+      window.location.assign(url.href);
+    });
+  });
+
   document.querySelectorAll('.header > .brand').forEach((brand) => {
     const group = document.createElement('div');
     group.className = 'brand-language';
