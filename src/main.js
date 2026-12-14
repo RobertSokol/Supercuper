@@ -164,7 +164,6 @@ const homeMarkup = ({home}) => `
         <div><p class="section-label">Kalender</p><h2>Kommande cuper<br /><span>&amp; matchcamper</span></h2></div>
       </div>
       <div class="cups-rail" aria-label="Planerade cuper">${home}</div>
-      <a class="cup-more" href="/cuper/">${language === "en" ? "Full cup calendar" : "Hela cupkalendern"} ${arrow}</a>
     </section>
     <section id="super-tv" class="tv-teaser"><div class="wrap"><p class="section-label light">Super-TV</p><h2>Matcherna.<br />Minnena. <em>Snart här.</em></h2><p>Livesändningar, repriser och höjdpunkter från våra cuper samlas på ett ställe.</p></div></section>
   </main>

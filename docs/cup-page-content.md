@@ -4,6 +4,8 @@ The seven legacy cup routes and editorial cup routes use the renderer and styles
 
 For `/cuper/{slug}/`, the site resolves editorial pages through `/data/manifest.json`, then loads the matching `/data/cups/{slug}/manifest.json` and `editorial.json`. It verifies the versioned canonical hashes before rendering. An entry for an archived edition still resolves directly. The current legacy data below is used for legacy routes without an editorial entry. The home page and sitemap still use their existing sources.
 
+Delivered editorial data is adapted to `renderCupPage()` and the existing Super Cuper cards, navigation, gallery, lodging, FAQ and footer. The publication manifest determines route ownership; the adapter does not take over a legacy route by itself. Hero titles and introduction headings are localized text, not presentation markup: the delivered schema cannot specify the manual line breaks or soft hyphenation used by some legacy headings. Review those characteristics before any legacy takeover.
+
 ## Current ownership
 
 | Content | Current source | Rendering |

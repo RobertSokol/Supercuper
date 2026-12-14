@@ -5,9 +5,9 @@ const instagramIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5"
 
 const informationNavigation = '<div class="nav-dropdown"><button class="nav-trigger" type="button" data-menu-only aria-haspopup="true" aria-expanded="false">Information</button><div class="nav-submenu"><a href="/tavlingsbestammelser">Tävlingsbestämmelser</a></div></div>';
 const aboutNavigation = '<div class="nav-dropdown"><a class="nav-trigger" href="/om-oss" aria-expanded="false">Om oss</a><div class="nav-submenu"><a href="/var-vardegrund">Vår värdegrund</a></div></div>';
-const footerMarkup = (prefix = '') => `<footer class="site-footer">
+const footerMarkup = (prefix = '', contact) => `<footer class="site-footer">
   <div class="footer-inner">
-    <div class="footer-contact"><h2>Kontakt</h2><a href="mailto:hej@supercuper.se">hej@supercuper.se</a><p>Solna<br />Sverige</p></div>
+    <div class="footer-contact"><h2>Kontakt</h2>${contact?.name ? `<p>${escapeCupContent(contact.name)}</p>` : ''}<a href="mailto:${escapeCupContent(contact?.email || 'hej@supercuper.se')}">${escapeCupContent(contact?.email || 'hej@supercuper.se')}</a>${contact?.phone ? `<a href="tel:${escapeCupContent(contact.phone)}">${escapeCupContent(contact.phone)}</a>` : ''}<p>Solna<br />Sverige</p></div>
     <div class="footer-links"><h2>Länkar</h2><a href="${prefix}#top">Hem</a><a href="${prefix}#super-tv">Super-TV</a><a href="${prefix}#arrangemang">Cuper</a><a href="/fortur">Intresseanmälan</a><a href="/tavlingsbestammelser">Tävlingsbestämmelser</a><a href="/om-oss">Om oss</a><a href="/var-vardegrund">Vår värdegrund</a></div>
     <div class="footer-social"><h2>Följ Super Cuper</h2><a class="instagram-link" href="https://www.instagram.com/sup3rcuper/" target="_blank" rel="noopener noreferrer" aria-label="Följ Sup3rcuper på Instagram">${instagramIcon}<span>@sup3rcuper</span></a><a class="footer-policy" href="/integritet">Integritet</a><a class="footer-policy" href="/villkor">Villkor</a><p class="footer-copy">© ${new Date().getFullYear()} Super Cuper</p></div>
   </div>
@@ -21,7 +21,7 @@ const priorityMarkup = () => `<section class="priority-invite" aria-labelledby="
   </div>
 </section>`;
 
-const faqMarkupFor = (questions, title = "Bra att veta") => `<section class="faq-section" aria-labelledby="faq-title">
+const faqMarkupFor = (questions, title = "Bra att veta") => `<section id="faq" class="faq-section" aria-labelledby="faq-title">
   <div class="faq-inner">
     <div class="faq-heading"><h2 id="faq-title">${escapeCupContent(title)}</h2></div>
     <div class="faq-list">${questions.map(({ question, answer }) => `<details class="faq-item"><summary><span class="faq-question">${question}</span><span class="faq-toggle" aria-hidden="true"></span></summary><div class="faq-answer">${answer}</div></details>`).join('')}</div>
@@ -60,7 +60,7 @@ const safeCupUrl = (value) => {
 const lodgingSectionMarkup = (config) => {
   const items = (config?.items || []).filter((item) => item.published).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   if (!config?.enabled || !items.length) return '';
-  return `<section class="super-five-lodging" aria-labelledby="super-five-lodging-title">
+  return `<section id="lodging" class="super-five-lodging" aria-labelledby="super-five-lodging-title">
     <div class="super-five-lodging-inner">
       <header class="super-five-lodging-heading"><div><p class="section-label">${escapeCupContent(config.eyebrow || "Super Five · Upplands Väsby")}</p><h2 id="super-five-lodging-title">${escapeCupContent(config.title)}</h2></div><div>${config.descriptionHtml ?? `<p>${escapeCupContent(config.description)}</p>`}</div></header>
       <div class="super-five-lodging-grid">${items.map((item) => {
@@ -87,10 +87,11 @@ const gallerySectionMarkup = (config) => {
     ].filter(Boolean).join(';');
     return `<img src="${escapeCupContent(src)}" alt="${escapeCupContent(image.alt || '')}"${imageStyles ? ` style="${imageStyles}"` : ''} loading="lazy" />`;
   }).join('');
-  return `<section class="super-five-gallery" aria-label="Bilder från Super Cuper"><div class="super-five-gallery-desktop">${renderedImages}</div><div class="super-five-gallery-mobile" aria-label="Bildkarusell"><div class="super-five-gallery-track"><div class="super-five-gallery-set">${renderedImages}</div><div class="super-five-gallery-set" aria-hidden="true">${renderedImages}</div></div></div></section>`;
+  const columns = config.fitImages ? ` style="grid-template-columns:repeat(${Math.min(images.length, 4)},minmax(0,1fr))"` : '';
+  return `<section id="images" class="super-five-gallery" aria-label="Bilder från Super Cuper"><div class="super-five-gallery-desktop"${columns}>${renderedImages}</div><div class="super-five-gallery-mobile" aria-label="Bildkarusell"><div class="super-five-gallery-track"><div class="super-five-gallery-set">${renderedImages}</div><div class="super-five-gallery-set" aria-hidden="true">${renderedImages}</div></div></div></section>`;
 };
 
-export function renderCupPage({cup, content, photos = [], registrationMarkup, supplement, fallbackFaq = [], localized = {}, showPriority = true}) {
+export function renderCupPage({cup, content, photos = [], registrationMarkup, supplement, fallbackFaq = [], localized = {}, showPriority = true, contact}) {
   const heroPhoto = safeCupUrl(content.heroPhoto || cup.logo || cup.image);
   const infoRows = [
     { label: localized.where || 'Var', value: cup.place, href: content.venueUrl },
@@ -108,7 +109,7 @@ export function renderCupPage({cup, content, photos = [], registrationMarkup, su
     const style = [position, mobilePosition].filter(Boolean).join(';');
     return `<figure class="cup-intro-photo${index === 0 ? ' cup-intro-photo-main' : ''}"${style ? ` style="${style}"` : ''}><img src="${escapeCupContent(src)}" alt="${escapeCupContent(photo.alt || '')}" loading="lazy" /></figure>`;
   }) .join('')}</div></div>` : '';
-  const detailsMarkup = `<section class="cup-intro-details" aria-label="Turneringsformat och matchgaranti"><div class="cup-intro-details-grid">${photosMarkup}<div class="cup-intro-tournament"><p class="section-label light">${localized.tournament || "Turneringsformat"}</p>${content.formatHtml || '<p>Turneringsformat publiceras när planeringen är fastställd.</p>'}</div></div></section>`;
+  const detailsMarkup = `<section id="format" class="cup-intro-details" aria-label="Turneringsformat och matchgaranti"><div class="cup-intro-details-grid">${photosMarkup}<div class="cup-intro-tournament"><p class="section-label light">${localized.tournament || "Turneringsformat"}</p>${content.formatHtml || '<p>Turneringsformat publiceras när planeringen är fastställd.</p>'}</div></div></section>`;
   const phasesMarkup = `<div class="super-five-phases">${(content.phases || []).map((phase) => `<article><span>${phase.label}</span><h3>${phase.title}</h3>${phase.descriptionHtml ?? `<p>${phase.description}</p>`}</article>`).join('')}</div>`;
   const guaranteeMarkup = `<section class="super-five-format"><div class="wrap"><section class="super-five-format-guarantee" aria-labelledby="cup-guarantee-title"><h2 id="cup-guarantee-title">${localized.guarantee || "Matchgaranti &amp; speltid"}</h2>${content.guaranteeHtml || '<p>Matchgaranti och speltid publiceras när planeringen är fastställd.</p>'}${content.awardsHtml || '<p>Priser och utmärkelser meddelas när cupens upplägg är fastställt.</p>'}</section>${phasesMarkup}</div></section>`;
   const faqQuestionsForCup = content.faq || fallbackFaq;
@@ -116,6 +117,7 @@ export function renderCupPage({cup, content, photos = [], registrationMarkup, su
   return `${detailHeader}
     <main id="top" class="cup-page generic-cup super-five-page">
       <section class="generic-hero super-five-hero cup-photo-hero"${heroPhoto ? ` style="--cup-photo:url('${escapeCupContent(heroPhoto.replace(/['\\]/g, character => encodeURIComponent(character) === character ? '%27' : encodeURIComponent(character)))}');--photo-position:${escapeCupContent(content.heroPosition || '50% 50%')};--photo-mobile-position:${escapeCupContent(content.heroMobilePosition || content.heroPosition || '50% 50%')}"` : ''}>
+        ${heroPhoto && content.heroAlt ? `<span class="sr-only">${escapeCupContent(content.heroAlt)}</span>` : ''}
         <div><p>${escapeCupContent(cup.date)} · ${escapeCupContent(cup.place)}</p><h1>${content.heroTitleHtml || escapeCupContent(cup.title)}</h1>${content.heroSubtitle ? `<p>${escapeCupContent(content.heroSubtitle)}</p>` : ""}${registrationMarkup || ''}</div>
         <small>${escapeCupContent(content.heroCredit || '')}</small>
       </section>
@@ -140,7 +142,7 @@ export function renderCupPage({cup, content, photos = [], registrationMarkup, su
       ${content.extraMarkup?.(cup) || ''}
       ${lodgingSectionMarkup(supplement?.lodging)}${gallerySectionMarkup(supplement?.gallery)}
     </main>
-    ${faqQuestionsForCup.length ? faqMarkupFor(faqQuestionsForCup,localized.faq) : ""}${showPriority ? priorityMarkup() : ""}${footerMarkup()}`;
+    ${faqQuestionsForCup.length ? faqMarkupFor(faqQuestionsForCup,localized.faq) : ""}${showPriority ? priorityMarkup() : ""}${footerMarkup('', contact)}`;
 }
 
 export { detailHeader, faqMarkupFor, footerMarkup, priorityMarkup };
@@ -306,7 +308,7 @@ function premiumFooter(organization, local, lang, navigation, contactOverride) {
   </div></footer>`;
 }
 
-export function renderEditorialCup(artifact, { language = 'sv', preview = false } = {}) {
+function renderEditorialCupLegacy(artifact, { language = 'sv', preview = false } = {}) {
   if (artifact.schemaVersion !== 1) throw Error('Unsupported editorial version');
   const lang = language === 'en' ? 'en' : 'sv';
   const local = (value) => value?.[lang] || value?.sv || '';
@@ -431,4 +433,175 @@ export function renderEditorialCup(artifact, { language = 'sv', preview = false 
     </main>
     ${premiumFooter(organization, local, lang, nav, c.contact)}
   </div>`;
+}
+
+export function renderEditorialCup(artifact, { language = 'sv', preview = false } = {}) {
+  if (artifact.schemaVersion !== 1) throw Error('Unsupported editorial version');
+  const lang = language === 'en' ? 'en' : 'sv';
+  const local = (value) => value?.[lang] || value?.sv || '';
+  const c = artifact.content;
+  const facts = c.competitionFacts;
+  const date = facts.date;
+  const dateFormatter = new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'sv-SE', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  });
+  const dateLabel = date.precision === 'date'
+    ? [...new Set([date.startsOn, date.endsOn])].map(day => dateFormatter.format(new Date(day + 'T00:00:00Z'))).join(' – ')
+    : date.precision === 'month'
+      ? new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(date.year, date.month - 1)))
+      : date.precision === 'year' ? String(date.year)
+      : lang === 'en' ? 'Date to be announced' : 'Datum meddelas';
+  const precisionLabels = lang === 'en'
+    ? { planned: 'Planned: ', provisional: 'Provisional: ' }
+    : { planned: 'Planerat: ', provisional: 'Preliminärt: ' };
+  const timing = date.precision === 'unknown'
+    ? dateLabel
+    : (precisionLabels[date.informationStatus] || '') + dateLabel;
+  const unknown = lang === 'en'
+    ? { place: 'Venue to be announced', ages: 'Age groups to be announced', format: 'Format to be announced' }
+    : { place: 'Plats meddelas', ages: 'Åldersklass meddelas', format: 'Spelform meddelas' };
+  const place = local(facts.venue?.publicName) || local(c.sourceFacts?.venue) || unknown.place;
+  const ages = facts.classes.map(entry => local(entry.publicLabel)).join(' · ') ||
+    local(c.sourceFacts?.ages) || unknown.ages;
+  const format = [...new Set(facts.classes.map(entry => `${entry.playersPerSide}v${entry.playersPerSide}`))].join(' · ') ||
+    local(c.sourceFacts?.format) || unknown.format;
+  const cup = {
+    slug: artifact.slug,
+    title: local(c.hero.title),
+    date: timing,
+    place,
+    ages,
+    format,
+  };
+
+  const open = artifact.visibility === 'published' && c.registration.status === 'open';
+  const internal = ['registration', 'interest'].includes(c.registration.mode);
+  const action = open && (internal
+    ? `/fortur/?cup=${encodeURIComponent(artifact.slug)}&form=${c.registration.mode}`
+    : c.registration.mode === 'external' && safeCupUrl(c.registration.action?.href));
+  const label = action && internal
+    ? c.registration.mode === 'interest'
+      ? (lang === 'en' ? 'Express interest' : 'Anmäl intresse')
+      : (lang === 'en' ? 'Register a team' : 'Anmäl ett lag')
+    : action
+      ? local(c.registration.action.label)
+      : (lang === 'en'
+        ? ({ closed: 'Registration closed', comingSoon: 'Registration opens later', soldOut: 'Fully booked' }[artifact.visibility === 'archived' ? 'closed' : c.registration.status] || 'Registration closed')
+        : ({ closed: 'Anmälan stängd', comingSoon: 'Anmälan öppnar senare', soldOut: 'Fullbokat' }[artifact.visibility === 'archived' ? 'closed' : c.registration.status] || 'Anmälan stängd'));
+  const registrationMarkup = preview
+    ? `<span class="cup-interest" aria-disabled="true">${escapeCupContent(label)}</span>`
+    : action
+      ? `<a class="cup-interest" href="${escapeCupContent(action)}">${escapeCupContent(label)} ${arrow}</a>`
+      : `<span class="cup-interest" aria-disabled="true">${escapeCupContent(label)}</span>`;
+
+  const guaranteeValues = [...new Set(facts.classes.map(entry => entry.minimumMatches).filter(Number.isFinite))];
+  const levels = [...new Set(facts.classes.map(entry => entry.level).filter(Boolean))];
+  const guaranteeRows = facts.classes.map(entry => {
+    const matches = entry.minimumMatches ? `${entry.minimumMatches} ${lang === 'en' ? 'matches' : 'matcher'}` : '';
+    const playing = entry.minimumPlayingSeconds ? `${Math.round(entry.minimumPlayingSeconds / 60)} min` : '';
+    return `<p><strong>${escapeCupContent(local(entry.publicLabel))}</strong>${[matches, playing].filter(Boolean).map(value => ` · ${value}`).join('')}</p>`;
+  }).join('');
+  const phases = c.format.phases.map(phase => ({
+    label: escapeCupContent(local(phase.label)),
+    title: escapeCupContent(local(phase.title)),
+    descriptionHtml: rich(phase.description, lang),
+  }));
+  const photos = (c.introduction.images || []).map(image => ({
+    src: safeCupUrl(image.url),
+    alt: local(image.alt),
+    position: pointStyle(image.focus),
+    mobilePosition: pointStyle(image.mobileFocus),
+  })).filter(image => image.src);
+  const lodgingItems = (c.lodging.offers || []).map(offer => ({
+    published: !!offer.published,
+    sortOrder: offer.sortOrder,
+    image: safeCupUrl(offer.image?.url),
+    imageAlt: local(offer.image?.alt),
+    name: local(offer.name),
+    descriptionHtml: rich(offer.description, lang),
+    distance: local(offer.distance),
+    priceFrom: local(offer.price),
+    bookingCode: offer.discountCode,
+    bookingUrl: safeCupUrl(offer.bookingUrl),
+    buttonText: local(offer.buttonText),
+    omitEmptyBooking: true,
+  }));
+  const supplement = {
+    lodging: {
+      enabled: !!c.lodging.enabled,
+      eyebrow: lang === 'en' ? 'Accommodation' : 'Boende',
+      title: local(c.lodging.heading) || (lang === 'en' ? 'Accommodation' : 'Boende'),
+      descriptionHtml: rich(c.lodging.description, lang),
+      items: lodgingItems,
+    },
+    gallery: {
+      enabled: !!c.gallery.enabled,
+      fitImages: true,
+      images: (c.gallery.images || []).map(image => ({
+        src: safeCupUrl(image.url),
+        alt: local(image.alt),
+        position: pointStyle(image.focus),
+        mobilePosition: pointStyle(image.mobileFocus),
+      })),
+    },
+  };
+  const faq = c.faq.enabled
+    ? c.faq.items.filter(item => item.enabled).sort((left, right) => left.sortOrder - right.sortOrder)
+    : [];
+  const fallbackFaq = faq.map(item => ({
+    question: escapeCupContent(local(item.question)),
+    answer: rich(item.answer, lang),
+  }));
+  const heroImage = safeCupUrl(c.hero.image?.url);
+  const heroFocus = pointStyle(c.hero.image?.focus);
+  const heroMobileFocus = pointStyle(c.hero.image?.mobileFocus);
+
+  const content = {
+    heroPhoto: heroImage,
+    heroAlt: local(c.hero.image?.alt),
+    heroCredit: local(c.hero.image?.credit),
+    heroPosition: heroFocus || '50% 50%',
+    heroMobilePosition: heroMobileFocus || heroFocus || '50% 50%',
+    heroTitleHtml: escapeCupContent(local(c.hero.title)),
+    heroSubtitle: local(c.hero.subtitle),
+    heroLogo: safeCupUrl(c.hero.logo?.url),
+    heroLogoAlt: local(c.hero.logo?.alt),
+    introHeadingHtml: escapeCupContent(local(c.introduction.heading)),
+    introHtml: rich(c.introduction.body, lang).replace(/^<p>/, '<p class="lead">'),
+    venueUrl: safeCupUrl(facts.venue?.mapUrl),
+    infoRows: [
+      ...(local(facts.venue?.city) ? [{ label: lang === 'en' ? 'City' : 'Stad', value: local(facts.venue.city) }] : []),
+      ...(levels.length ? [{ label: lang === 'en' ? 'Level' : 'Nivå', value: levels.join(' · ') }] : []),
+      ...(facts.teamCount?.value ? [{ label: lang === 'en' ? 'Registered teams' : 'Anmälda lag', value: String(facts.teamCount.value) }] : []),
+      ...(facts.plannedTeamCount?.value ? [{ label: lang === 'en' ? 'Planned teams' : 'Planerade lag', value: String(facts.plannedTeamCount.value) }] : []),
+      ...(guaranteeValues.length === 1 ? [{ label: lang === 'en' ? 'Match guarantee' : 'Matchgaranti', value: `${guaranteeValues[0]} ${lang === 'en' ? 'matches' : 'matcher'}` }] : []),
+      ...(facts.venue?.pitchCount ? [{ label: lang === 'en' ? 'Pitches' : 'Planer', value: String(facts.venue.pitchCount) }] : []),
+    ],
+    formatHtml: c.format.description ? rich(c.format.description, lang) : '',
+    guaranteeHtml: `${guaranteeRows}${rich(c.format.guarantee, lang)}`,
+    awardsHtml: rich(c.format.awards, lang),
+    phases,
+    extraMarkup: c.history ? () => historicalMarkup(c.history, local, lang) : undefined,
+  };
+
+  const page = renderCupPage({
+    cup,
+    content,
+    photos,
+    registrationMarkup,
+    supplement,
+    fallbackFaq,
+    localized: {
+      where: lang === 'en' ? 'Where' : 'Var',
+      when: lang === 'en' ? 'When' : 'När',
+      ages: lang === 'en' ? 'Age groups' : 'Åldrar',
+      format: lang === 'en' ? 'Format' : 'Spelform',
+      info: lang === 'en' ? 'Information' : 'Information',
+      tournament: lang === 'en' ? 'Tournament format' : 'Turneringsformat',
+      guarantee: lang === 'en' ? 'Match guarantee & playing time' : 'Matchgaranti & speltid',
+      faq: 'Bra att veta',
+    },
+    contact: c.contact && { name: local(c.contact.name), email: c.contact.email, phone: c.contact.phone },
+  });
+  return preview ? `<div class="e1-review-label">${lang === 'en' ? 'Private review · not published' : 'Privat granskningsvy · inte publicerad'}</div>${page}` : page;
 }

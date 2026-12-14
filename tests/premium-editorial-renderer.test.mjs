@@ -108,15 +108,16 @@ function fixture({ imageCount = 4, lodging = true, gallery = true, registered = 
   };
 }
 
-test('premium editorial renderer uses only organization snapshot branding and approved order', () => {
+test('managed editorial renderer uses the existing Supercuper cup-page framework', () => {
   const html = renderEditorialCup(fixture(), { language: 'sv' });
-  assert.match(html, /Testarrangören/);
-  assert.doesNotMatch(html, /Super Cuper/);
-  assert.match(html, /--e1-primary:#112233/);
+  assert.doesNotMatch(html, /Testarrangören|Test organizer/);
+  assert.match(html, /class="cup-page generic-cup super-five-page"/);
+  assert.doesNotMatch(html, /e1-page|e1-header|e1-footer/);
+  assert.match(html, /Super Cuper/);
   assert.ok(html.indexOf('id="format"') < html.indexOf('id="lodging"'));
   assert.ok(html.indexOf('id="lodging"') < html.indexOf('id="images"'));
   assert.ok(html.indexOf('id="images"') < html.indexOf('id="faq"'));
-  assert.match(html, /Tournament format|Cupformat/);
+  assert.match(html, /Cupformat|Turneringsformat/);
 });
 
 test('optional gallery is hidden when disabled or empty', () => {
@@ -127,8 +128,8 @@ test('optional gallery is hidden when disabled or empty', () => {
 test('optional gallery renders balanced layouts for one through more than four images', () => {
   for (const count of [1, 2, 3, 4, 5]) {
     const html = renderEditorialCup(fixture({ imageCount: count }));
-    assert.equal((html.match(/class="e1-gallery-item/g) || []).length, count - 1);
-    assert.equal((html.match(/loading="lazy"/g) || []).length, count);
+    assert.equal((html.match(/super-five-gallery-desktop/g) || []).length, 1);
+    assert.equal((html.match(/loading="lazy"/g) || []).length >= count, true);
   }
 });
 
@@ -150,6 +151,35 @@ test('different class guarantees are never collapsed into a misleading statistic
   assert.doesNotMatch(html, /garanterade matcher/);
 });
 
+test('managed pages retain rich phases, class level, city and tournament contact', () => {
+  const artifact = fixture({ imageCount: 2 });
+  artifact.content.hero.image.credit = localized('Foto: Test');
+  artifact.content.format.phases = [{ label: localized('Fas'), title: localized('Gruppspel'), description: rich('Fasbeskrivning') }];
+  artifact.content.competitionFacts.classes[0].level = 'Svår';
+  artifact.content.contact = { name: localized('Cupkontakt'), email: 'cup@example.invalid', phone: '+4612345' };
+  const html = renderEditorialCup(artifact);
+  assert.match(html, /<h3>Gruppspel<\/h3><p>Fasbeskrivning<\/p>/);
+  assert.match(html, /<p class="lead">Förväntad introduktion<\/p>/);
+  assert.match(html, /class="sr-only">Bild hero<\/span>/);
+  assert.match(html, /<small>Foto: Test<\/small>/);
+  assert.match(html, /<dt>Nivå<\/dt><dd>Svår<\/dd>/);
+  assert.match(html, /<dt>Stad<\/dt><dd>Teststad<\/dd>/);
+  assert.match(html, /Cupkontakt.*mailto:cup@example\.invalid.*tel:\+4612345/s);
+  assert.match(html, /super-five-gallery-desktop" style="grid-template-columns:repeat\(2,/);
+});
+
+test('archived and preview tournaments cannot offer an active registration link', () => {
+  const archived = fixture();
+  archived.visibility = 'archived';
+  archived.content.registration.status = 'soldOut';
+  const html = renderEditorialCup(archived);
+  assert.match(html, /Anmälan stängd/);
+  assert.doesNotMatch(html, /href="\/fortur\/\?cup=/);
+  const preview = renderEditorialCup(fixture(), { preview: true });
+  assert.match(preview, /Privat granskningsvy/);
+  assert.doesNotMatch(preview, /href="\/fortur\/\?cup=/);
+});
+
 test('the premium renderer safely renders all seven existing cup identities', () => {
   const slugs = [
     'solna-blixt-camp',
@@ -165,7 +195,7 @@ test('the premium renderer safely renders all seven existing cup identities', ()
     artifact.slug = slug;
     artifact.canonicalUrl = `https://supercuper.se/cuper/${slug}/`;
     const html = renderEditorialCup(artifact);
-    assert.match(html, /class="e1-page"/);
+    assert.match(html, /class="cup-page generic-cup super-five-page"/);
     assert.match(html, /Cupformat/);
     assert.doesNotMatch(html, /tenantId|assetId|draftPath/);
   }
