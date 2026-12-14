@@ -1,3 +1,5 @@
+import { isCupRegistrationOpen } from '../cupDates.js';
+
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
 
 const calendarIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.75" y="5.5" width="16.5" height="15" rx="2.25"/><path d="M8 3.5v4M16 3.5v4M4 10h16"/></svg>';
@@ -180,22 +182,39 @@ function rich(value, lang) {
 function historicalMarkup(history, local, lang) {
   if (!history) return '';
   const label = value => escapeCupContent(local(value));
-  const schedule = history.sections.map(section => `<article class="age-column">
-    <header class="age-heading"><h3>${label(section.heading)}</h3></header>
-    <div class="groups">${section.groups.map(group => `<article><h3>${label(group.title)}</h3><ol>${group.teams.map(team => `<li>${escapeCupContent(team)}</li>`).join('')}</ol></article>`).join('')}</div>
-    <div class="schedule-grid">${section.schedule.map(table => `<div class="schedule-card"><h4>${label(table.title)}</h4><table>
+  const tableMarkup = table => `<div class="schedule-card"><h4>${label(table.title)}</h4><table>
       <thead><tr><th>${lang === 'en' ? 'Time' : 'Tid'}</th><th>Match</th></tr></thead>
       <tbody>${table.rows.map(row => `<tr><td>${escapeCupContent(row.time)}</td><td><span>${escapeCupContent(row.home)}</span><i>–</i><span>${escapeCupContent(row.away)}</span></td></tr>`).join('')}</tbody>
-    </table></div>`).join('')}</div>
-    ${section.info.map(item => `<p>${label(item)}</p>`).join('')}
-  </article>`).join('');
+    </table></div>`;
+  const schedule = history.sections.map(section => {
+    const heading = local(section.heading);
+    const parts = section.layout ? heading.split(' · ') : [];
+    const scheduleBody = section.layout
+      ? section.layout.map(item => {
+        switch (item.type) {
+          case 'phase': return `<h3 class="phase-title">${label(item.text)}</h3>`;
+          case 'hint': return `<p class="swipe-hint">${label(item.text)}</p>`;
+          case 'break':
+          case 'end': return `<div class="schedule-${item.type}"><strong>${label(item.time)}</strong><span>${label(item.text)}</span></div>`;
+          case 'schedule': return `<div class="schedule-grid">${item.tables.map(index => tableMarkup(section.schedule[index])).join('')}</div>`;
+          default: throw Error('Unsupported historical layout');
+        }
+      }).join('')
+      : `<div class="schedule-grid">${section.schedule.map(tableMarkup).join('')}</div>${section.info.map(item => `<p>${label(item)}</p>`).join('')}`;
+    return `<article class="age-column">
+    <header class="age-heading">${parts.length === 2 ? `<p>${escapeCupContent(parts[0])}</p>` : ''}<button class="age-expand" type="button" data-age-label="${escapeCupContent(parts.length === 2 ? parts[1] : heading)}" aria-label="${lang === 'en' ? 'Expand schedule' : 'Öppna förstorat spelschema'}"><strong>${escapeCupContent(parts.length === 2 ? parts[1] : heading)}</strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6M3 3l7 7M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7M15 21h6v-6M21 21l-7-7"/></svg></button>${section.layout && section.info[0] ? `<span>${label(section.info[0])}</span>` : ''}</header>
+    <div class="groups">${section.groups.map(group => `<article><h3>${label(group.title)}</h3><ol>${group.teams.map(team => `<li>${escapeCupContent(team)}</li>`).join('')}</ol></article>`).join('')}</div>
+    ${scheduleBody}
+  </article>`;
+  }).join('');
   const clubs = history.clubs.map(club => {
     const source = safeCupUrl(club.logo?.url);
     return `<div class="club-logo-card">${source ? `<img src="${escapeCupContent(source)}" alt="${label(club.logo.alt)}" loading="lazy" />` : ''}<span>${escapeCupContent(club.name)}</span></div>`;
   }).join('');
   return `<section class="schedule-section"><div class="wrap"><div class="schedule-heading"><h2>${label(history.heading)}</h2>
     <div>${history.info.map(item=>`<span>${label(item)}</span>`).join('')}</div></div><div class="age-schedules">${schedule}</div></div></section>
-    ${clubs ? `<section class="club-showcase"><div class="club-showcase-heading"><p>${label(history.clubHeading)}</p><span>${label(history.clubCaption)}</span></div><div class="club-logo-set">${clubs}</div></section>` : ''}`;
+    <dialog class="schedule-modal" aria-label="${lang === 'en' ? 'Expanded schedule' : 'Förstorat spelschema'}"><button class="schedule-modal-close" type="button" aria-label="${lang === 'en' ? 'Close expanded schedule' : 'Stäng förstorat spelschema'}">×</button><div class="schedule-modal-content"></div></dialog>
+    ${clubs ? `<section class="club-showcase"><div class="club-showcase-heading"><p>${label(history.clubHeading)}</p><span>${label(history.clubCaption)}</span></div><button class="marquee-toggle" type="button" aria-pressed="false">${lang === 'en' ? 'Pause logos' : 'Pausa loggor'}</button><div class="club-marquee" aria-label="${lang === 'en' ? 'Participating clubs' : 'Deltagande klubbar'}"><div class="club-marquee-track"><div class="club-logo-set" aria-hidden="true">${clubs}</div><div class="club-logo-set">${clubs}</div><div class="club-logo-set" aria-hidden="true">${clubs}</div></div></div></section>` : ''}`;
 }
 
 const cssColor = (value, fallback) =>
@@ -454,17 +473,20 @@ export function renderEditorialCup(artifact, { language = 'sv', preview = false 
   const precisionLabels = lang === 'en'
     ? { planned: 'Planned: ', provisional: 'Provisional: ' }
     : { planned: 'Planerat: ', provisional: 'Preliminärt: ' };
-  const timing = date.precision === 'unknown'
+  const timing = local(c.sourceFacts?.date) || (date.precision === 'unknown'
     ? dateLabel
-    : (precisionLabels[date.informationStatus] || '') + dateLabel;
+    : (precisionLabels[date.informationStatus] || '') + dateLabel);
   const unknown = lang === 'en'
     ? { place: 'Venue to be announced', ages: 'Age groups to be announced', format: 'Format to be announced' }
     : { place: 'Plats meddelas', ages: 'Åldersklass meddelas', format: 'Spelform meddelas' };
   const place = local(facts.venue?.publicName) || local(c.sourceFacts?.venue) || unknown.place;
   const ages = facts.classes.map(entry => local(entry.publicLabel)).join(' · ') ||
     local(c.sourceFacts?.ages) || unknown.ages;
-  const format = [...new Set(facts.classes.map(entry => `${entry.playersPerSide}v${entry.playersPerSide}`))].join(' · ') ||
-    local(c.sourceFacts?.format) || unknown.format;
+  const sourceFormat = local(c.sourceFacts?.format);
+  const format = [...new Set(facts.classes.map(entry =>
+    entry.discipline === 'futsal' || (!entry.discipline && /^futsal$/i.test(sourceFormat))
+      ? 'Futsal' : `${entry.playersPerSide}v${entry.playersPerSide}`
+  ))].join(' · ') || sourceFormat || unknown.format;
   const cup = {
     slug: artifact.slug,
     title: local(c.hero.title),
@@ -474,7 +496,11 @@ export function renderEditorialCup(artifact, { language = 'sv', preview = false 
     format,
   };
 
-  const open = artifact.visibility === 'published' && c.registration.status === 'open';
+  const legacyInterest = c.registration.mode === 'external' &&
+    c.registration.action?.href === `/fortur?cup=${encodeURIComponent(artifact.slug)}`;
+  const legacyClosed = legacyInterest && date.precision === 'date' && date.informationStatus === 'confirmed' &&
+    !isCupRegistrationOpen({ endDate: date.endsOn });
+  const open = artifact.visibility === 'published' && c.registration.status === 'open' && !legacyClosed;
   const internal = ['registration', 'interest'].includes(c.registration.mode);
   const action = open && (internal
     ? `/fortur/?cup=${encodeURIComponent(artifact.slug)}&form=${c.registration.mode}`
@@ -491,7 +517,7 @@ export function renderEditorialCup(artifact, { language = 'sv', preview = false 
   const registrationMarkup = preview
     ? `<span class="cup-interest" aria-disabled="true">${escapeCupContent(label)}</span>`
     : action
-      ? `<a class="cup-interest" href="${escapeCupContent(action)}">${escapeCupContent(label)} ${arrow}</a>`
+      ? `<a class="cup-interest" href="${escapeCupContent(action)}"${legacyInterest ? ` data-cup-interest="${escapeCupContent(artifact.slug)}"` : ''}>${escapeCupContent(label)} ${arrow}</a>`
       : `<span class="cup-interest" aria-disabled="true">${escapeCupContent(label)}</span>`;
 
   const guaranteeValues = [...new Set(facts.classes.map(entry => entry.minimumMatches).filter(Number.isFinite))];
@@ -555,6 +581,11 @@ export function renderEditorialCup(artifact, { language = 'sv', preview = false 
   const heroImage = safeCupUrl(c.hero.image?.url);
   const heroFocus = pointStyle(c.hero.image?.focus);
   const heroMobileFocus = pointStyle(c.hero.image?.mobileFocus);
+  const sourceDetails = (c.sourceFacts?.details || []).map(detail => ({
+    label: local(detail.label),
+    value: local(detail.value),
+  })).filter(detail => detail.label && detail.value);
+  const sourceLabels = new Set(sourceDetails.map(detail => detail.label.toLocaleLowerCase(lang)));
 
   const content = {
     heroPhoto: heroImage,
@@ -562,21 +593,22 @@ export function renderEditorialCup(artifact, { language = 'sv', preview = false 
     heroCredit: local(c.hero.image?.credit),
     heroPosition: heroFocus || '50% 50%',
     heroMobilePosition: heroMobileFocus || heroFocus || '50% 50%',
-    heroTitleHtml: escapeCupContent(local(c.hero.title)),
+    heroTitleHtml: escapeCupContent(local(c.hero.title)).replace(/\r?\n/g, '<br />'),
     heroSubtitle: local(c.hero.subtitle),
     heroLogo: safeCupUrl(c.hero.logo?.url),
     heroLogoAlt: local(c.hero.logo?.alt),
-    introHeadingHtml: escapeCupContent(local(c.introduction.heading)),
+    introHeadingHtml: escapeCupContent(local(c.introduction.heading)).replace(/\r?\n/g, '<br />'),
     introHtml: rich(c.introduction.body, lang).replace(/^<p>/, '<p class="lead">'),
-    venueUrl: safeCupUrl(facts.venue?.mapUrl),
+    venueUrl: safeCupUrl(facts.venue?.mapUrl || c.sourceFacts?.venueUrl),
     infoRows: [
+      ...sourceDetails,
       ...(local(facts.venue?.city) ? [{ label: lang === 'en' ? 'City' : 'Stad', value: local(facts.venue.city) }] : []),
       ...(levels.length ? [{ label: lang === 'en' ? 'Level' : 'Nivå', value: levels.join(' · ') }] : []),
       ...(facts.teamCount?.value ? [{ label: lang === 'en' ? 'Registered teams' : 'Anmälda lag', value: String(facts.teamCount.value) }] : []),
       ...(facts.plannedTeamCount?.value ? [{ label: lang === 'en' ? 'Planned teams' : 'Planerade lag', value: String(facts.plannedTeamCount.value) }] : []),
       ...(guaranteeValues.length === 1 ? [{ label: lang === 'en' ? 'Match guarantee' : 'Matchgaranti', value: `${guaranteeValues[0]} ${lang === 'en' ? 'matches' : 'matcher'}` }] : []),
       ...(facts.venue?.pitchCount ? [{ label: lang === 'en' ? 'Pitches' : 'Planer', value: String(facts.venue.pitchCount) }] : []),
-    ],
+    ].filter((detail, index) => index < sourceDetails.length || !sourceLabels.has(detail.label.toLocaleLowerCase(lang))),
     formatHtml: c.format.description ? rich(c.format.description, lang) : '',
     guaranteeHtml: `${guaranteeRows}${rich(c.format.guarantee, lang)}`,
     awardsHtml: rich(c.format.awards, lang),
@@ -598,7 +630,7 @@ export function renderEditorialCup(artifact, { language = 'sv', preview = false 
       format: lang === 'en' ? 'Format' : 'Spelform',
       info: lang === 'en' ? 'Information' : 'Information',
       tournament: lang === 'en' ? 'Tournament format' : 'Turneringsformat',
-      guarantee: lang === 'en' ? 'Match guarantee & playing time' : 'Matchgaranti & speltid',
+      guarantee: lang === 'en' ? 'Guaranteed games & playing time' : 'Matchgaranti & speltid',
       faq: 'Bra att veta',
     },
     contact: c.contact && { name: local(c.contact.name), email: c.contact.email, phone: c.contact.phone },

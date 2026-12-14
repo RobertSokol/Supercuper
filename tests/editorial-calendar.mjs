@@ -36,3 +36,35 @@ test('manifest rejects ambiguous overlap between delivered and withdrawn slugs',
     entries: [{slug: 'cup-name'}], withdrawnSlugs: ['cup-name'],
   })), /identity/);
 });
+
+test('only confirmed end dates expire, using the final Stockholm calendar day', () => {
+  const entries = [
+    entry('future', exact('2027-01-03')),
+    entry('multi-day', exact('2026-12-29', '2027-01-02')),
+    entry('last-day', exact('2027-01-02')),
+    entry('past', exact('2027-01-01')),
+    entry('provisional-date', exact('2025-01-01', '2025-01-01', 'provisional')),
+    entry('past-month', {precision:'month',year:2025,month:1,informationStatus:'provisional'}),
+    entry('past-year', {precision:'year',year:2025,informationStatus:'planned'}),
+    entry('undated', {precision:'unknown',informationStatus:'planned'}),
+    entry('unpublished', exact('2027-01-10'), 'unpublished'),
+  ];
+  const statuses = now => Object.fromEntries(editorialCalendar({entries}, 'sv', new Date(now)).map(cup => [cup.slug, cup.status]));
+  const beforeMidnight = statuses('2027-01-02T22:59:59Z');
+  assert.equal(beforeMidnight.future, 'upcoming');
+  assert.equal(beforeMidnight['multi-day'], 'ongoing');
+  assert.equal(beforeMidnight['last-day'], 'ongoing');
+  assert.equal(beforeMidnight.past, 'completed');
+  for (const slug of ['provisional-date', 'past-month', 'past-year', 'undated'])
+    assert.equal(beforeMidnight[slug], 'upcoming');
+  assert.equal(beforeMidnight.unpublished, 'archived');
+  const afterMidnight = statuses('2027-01-02T23:00:00Z');
+  assert.equal(afterMidnight['multi-day'], 'completed');
+  assert.equal(afterMidnight['last-day'], 'completed');
+});
+
+test('calendar uses an explicitly preserved source date label', () => {
+  const cup = entry('provisional', {precision:'month',year:2027,month:4,informationStatus:'provisional'});
+  cup.card.sourceDate = {sv:'April 2027',en:'April 2027'};
+  assert.equal(editorialCalendar({entries:[cup]}, 'sv')[0].date, 'April 2027');
+});

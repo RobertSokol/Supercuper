@@ -168,6 +168,99 @@ test('managed pages retain rich phases, class level, city and tournament contact
   assert.match(html, /super-five-gallery-desktop" style="grid-template-columns:repeat\(2,/);
 });
 
+test('preserves imported detail rows and identifies futsal without inventing a birth year', () => {
+  const artifact = fixture();
+  artifact.content.sourceFacts = {
+    format: localized('Futsal'),
+    details: [
+      { label: localized('Nivå', 'Level'), value: localized('Svår', 'Hard') },
+      { label: localized('Deltagande', 'Participation'), value: localized('Endast inbjudna', 'Invitation only') },
+    ],
+  };
+  artifact.content.competitionFacts.classes[0].discipline = 'futsal';
+  artifact.content.competitionFacts.classes[0].publicLabel = localized('U11');
+  artifact.content.competitionFacts.classes[0].level = 'Svår';
+  const html = renderEditorialCup(artifact);
+  assert.match(html, /<dt>Spelform<\/dt><dd>Futsal<\/dd>/);
+  assert.match(html, /<dt>Deltagande<\/dt><dd>Endast inbjudna<\/dd>/);
+  assert.equal((html.match(/<dt>Nivå<\/dt>/g) || []).length, 1);
+  assert.match(html, /<dt>Åldrar<\/dt><dd>U11<\/dd>/);
+  delete artifact.content.competitionFacts.classes[0].discipline;
+  assert.match(renderEditorialCup(artifact), /<dt>Spelform<\/dt><dd>Futsal<\/dd>/);
+});
+
+test('preserves the source venue link without accepting unsafe schemes', () => {
+  const artifact = fixture();
+  artifact.content.sourceFacts = { venueUrl: 'https://maps.example.test/arena', details: [] };
+  assert.match(renderEditorialCup(artifact), /href="https:\/\/maps\.example\.test\/arena"/);
+  artifact.content.sourceFacts.venueUrl = 'javascript:alert(1)';
+  assert.doesNotMatch(renderEditorialCup(artifact), /javascript:/);
+});
+
+test('historical schedules retain modal and pausable club-rail hooks', () => {
+  const artifact = fixture();
+  artifact.content.history = {
+    heading: localized('Spelschema'),
+    info: [],
+    sections: [{
+      heading: localized('U11'),
+      info: [localized('Paus')],
+      groups: [],
+      schedule: [{
+        title: localized('Plan 1'),
+        rows: [{ time: '10:00–10:15', home: 'Lag A', away: 'Lag B' }],
+      }],
+    }],
+    clubHeading: localized('Klubbar'),
+    clubCaption: localized('Deltagare'),
+    clubs: [{ name: 'Klubb', logo: media('club') }],
+  };
+  const html = renderEditorialCup(artifact);
+  assert.match(html, /class="age-expand"/);
+  assert.match(html, /class="schedule-modal"/);
+  assert.match(html, /10:00–10:15/);
+  assert.match(html, /class="marquee-toggle"/);
+  assert.equal((html.match(/class="club-logo-set"/g) || []).length, 3);
+});
+
+test('preserves historical phase placement and original provisional date text', () => {
+  const artifact = fixture();
+  artifact.content.sourceFacts = { date: localized('April 2027', 'April 2027'), details: [] };
+  artifact.content.competitionFacts.date = { precision: 'month', year: 2027, month: 4, informationStatus: 'provisional' };
+  artifact.content.history = {
+    heading: localized('Spelschema'), info: [], clubHeading: localized('Klubbar'),
+    clubCaption: localized('Deltagare'), clubs: [],
+    sections: [{
+      heading: localized('B2015 · 7v7'), info: [localized('2 planer · 8 lag')], groups: [],
+      schedule: [
+        { title: localized('Plan 1'), rows: [{ time: '10:00–10:15', home: 'A', away: 'B' }] },
+        { title: localized('Guldgrupp'), rows: [{ time: '11:00–11:15', home: 'C', away: 'D' }] },
+      ],
+      layout: [
+        { type: 'phase', text: localized('Fas 1') }, { type: 'schedule', tables: [0] },
+        { type: 'break', time: localized('10:15'), text: localized('Paus') },
+        { type: 'phase', text: localized('Fas 2') }, { type: 'schedule', tables: [1] },
+      ],
+    }],
+  };
+  const html = renderEditorialCup(artifact);
+  assert.match(html, /April 2027/);
+  assert.doesNotMatch(html, /Preliminärt: april/);
+  assert.ok(html.indexOf('Fas 1') < html.indexOf('10:00–10:15'));
+  assert.ok(html.indexOf('10:00–10:15') < html.indexOf('Paus'));
+  assert.ok(html.indexOf('Paus') < html.indexOf('Fas 2'));
+  assert.ok(html.indexOf('Fas 2') < html.indexOf('11:00–11:15'));
+});
+
+test('preserves intentional heading line breaks and soft hyphens without rendering HTML', () => {
+  const artifact = fixture();
+  artifact.content.hero.title = localized('Solna\nMäster\u00adskapen');
+  artifact.content.introduction.heading = localized('Välkommen\n<test>');
+  const html = renderEditorialCup(artifact);
+  assert.match(html, /Solna<br \/>Mäster\u00adskapen/);
+  assert.match(html, /Välkommen<br \/>&lt;test&gt;/);
+});
+
 test('archived and preview tournaments cannot offer an active registration link', () => {
   const archived = fixture();
   archived.visibility = 'archived';
@@ -178,6 +271,27 @@ test('archived and preview tournaments cannot offer an active registration link'
   const preview = renderEditorialCup(fixture(), { preview: true });
   assert.match(preview, /Privat granskningsvy/);
   assert.doesNotMatch(preview, /href="\/fortur\/\?cup=/);
+});
+
+test('legacy interest destinations close after their exact end date', () => {
+  const artifact = fixture();
+  artifact.content.registration = {
+    mode: 'external',
+    status: 'open',
+    action: { href: '/fortur?cup=synthetic-premium', label: localized('Anmäl intresse') },
+  };
+  artifact.content.competitionFacts.date = {
+    precision: 'date', startsOn: '2000-01-01', endsOn: '2000-01-01', informationStatus: 'confirmed',
+  };
+  assert.doesNotMatch(renderEditorialCup(artifact), /href="\/fortur\?cup=synthetic-premium"/);
+  artifact.content.competitionFacts.date.informationStatus = 'provisional';
+  assert.match(renderEditorialCup(artifact), /href="\/fortur\?cup=synthetic-premium"/);
+  artifact.content.competitionFacts.date = { precision: 'unknown', informationStatus: 'planned' };
+  assert.match(renderEditorialCup(artifact), /href="\/fortur\?cup=synthetic-premium"/);
+});
+
+test('preserves the original English match-guarantee heading', () => {
+  assert.match(renderEditorialCup(fixture(), { language: 'en' }), /Guaranteed games & playing time/);
 });
 
 test('the premium renderer safely renders all seven existing cup identities', () => {

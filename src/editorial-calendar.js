@@ -1,4 +1,4 @@
-import { stockholmDateKey } from './cupDates.js';
+import { isCupRegistrationOpen, stockholmDateKey } from './cupDates.js';
 
 export function tournamentPeriod(date, language) {
   const format = (year, month) => new Intl.DateTimeFormat(language, {
@@ -23,10 +23,11 @@ export function editorialCalendar(manifest, language, now = new Date()) {
     const period = date.precision === 'date' ? date.startsOn :
       date.precision === 'month' ? `${date.year}-${String(date.month).padStart(2, '0')}` :
       date.precision === 'year' ? String(date.year) : '';
-    const today = day.slice(0, period.length);
-    const ongoing = date.precision === 'date' && date.startsOn <= day && date.endsOn >= day && date.informationStatus !== 'provisional';
-    const status = entry.visibility === 'archived' ? 'archived' : ongoing ? 'ongoing' :
-      period && (date.endsOn ?? period) < today ? 'completed' : 'upcoming';
+    const confirmedDate = date.precision === 'date' && date.informationStatus === 'confirmed';
+    const ongoing = confirmedDate && date.startsOn <= day && date.endsOn >= day;
+    const expired = confirmedDate && !isCupRegistrationOpen({ endDate: date.endsOn }, now);
+    const status = entry.visibility !== 'published' ? 'archived' : ongoing ? 'ongoing' :
+      expired ? 'completed' : 'upcoming';
     const imagePath = new RegExp('^/data/cups/' + entry.slug + '/media/[a-f0-9]{64}\\.webp$');
     return {
       slug: entry.slug,
@@ -34,7 +35,7 @@ export function editorialCalendar(manifest, language, now = new Date()) {
       href: `/cuper/${entry.slug}/`,
       title: localized(entry.card.title),
       place: localized(entry.venue?.publicName ?? entry.card.sourceVenue),
-      date: tournamentPeriod(date, language),
+      date: localized(entry.card.sourceDate) || tournamentPeriod(date, language),
       ages: localized(entry.ages),
       format: (entry.formats ?? []).map(size => `${size}v${size}`).join(' · ') || localized(entry.card.sourceFormat),
       image: imagePath.test(entry.card.image.url) ? entry.card.image.url : undefined,

@@ -118,8 +118,8 @@ function listings(manifest, now = new Date()) {
   const editorial = editorialCalendar(manifest, language, now);
   const active = editorial.filter(cup => cup.status === 'upcoming' || cup.status === 'ongoing');
   const sections = language === 'en'
-    ? {upcoming: 'Upcoming', ongoing: 'In progress', completed: 'Completed', archived: 'Archived'}
-    : {upcoming: 'Kommande', ongoing: 'Pågående', completed: 'Avslutade', archived: 'Arkiverade'};
+    ? {upcoming: 'Upcoming', ongoing: 'In progress'}
+    : {upcoming: 'Kommande', ongoing: 'Pågående'};
   const today = stockholmDateKey(now);
   const legacyOverview = legacy.map(cup => ({
     ...cup, status: cup.endDate && cup.endDate < today ? 'completed' : 'upcoming',
@@ -127,7 +127,7 @@ function listings(manifest, now = new Date()) {
   }));
   const overview = Object.entries(sections).map(([status, label]) => {
     const matches = [...legacyOverview, ...editorial].filter(cup => cup.status === status &&
-      (status === 'archived' || cup.lists.calendar || cup.lists.overview));
+      (cup.lists.calendar || cup.lists.overview));
     return matches.length ? `<section><h3>${label}</h3><div class="cups-rail">${renderCupCards(matches)}</div></section>` : '';
   }).join('');
   return {home: renderCupRail([...currentCups(legacy, now), ...active.filter(cup => cup.lists.homepage)]), overview};
@@ -590,7 +590,7 @@ if (activeCup) {
   document.querySelector('meta[name="description"]')?.setAttribute('content', `${activeCup.title}: ${activeCup.date}, ${activeCup.place}. Åldrar ${activeCup.ages}, spelform ${activeCup.format}.`);
 }
 if (delivered) {
-  if (!delivered.content.history) void mountEditorialSports(document.querySelector("main.cup-page"), delivered.slug, editorialLanguage, escapeCupContent);
+  void mountEditorialSports(document.querySelector("main.cup-page"), delivered.slug, editorialLanguage, escapeCupContent);
   const localized = (value) => value[editorialLanguage] || value.sv;
   document.title = localized(delivered.content.seo.title);
   const {seo} = delivered.content;
