@@ -26,12 +26,12 @@ export async function mountEditorialSports(container, slug, language, text) {
           }).join('') : '';
           const rows = flags.results && flags.standings && pool.standings?.rows.map(row =>
             `<tr><td>${text(row.team)}</td><td>${text(row.points)}</td></tr>`).join('');
-          return `<details><summary>${text(pool.name)}</summary>
+          return `<details class="faq-item"><summary><span class="faq-question">${text(pool.name)}</span><span class="faq-toggle" aria-hidden="true"></span></summary><div class="faq-answer">
             ${teams.length ? `<p>${copy.teams} · ${teams.map(text).join(', ')}</p>` : ''}
             ${schedule ? `<ul>${schedule}</ul>` : ''}
-            ${rows ? `<table><thead><tr><th>${copy.teams}</th><th>${copy.points}</th></tr></thead><tbody>${rows}</tbody></table>` : ''}</details>`;
+            ${rows ? `<table><thead><tr><th>${copy.teams}</th><th>${copy.points}</th></tr></thead><tbody>${rows}</tbody></table>` : ''}</div></details>`;
         }).join('');
-        return pools ? `<h4>${text(phase.name)}</h4>${pools}` : '';
+        return pools ? `<h4>${text(phase.name)}</h4><div class="faq-list">${pools}</div>` : '';
       }).join('');
       const qualified = flags.qualification && group.qualifiedTeams?.length
         ? `<p>${copy.qualified} · ${group.qualifiedTeams.map(text).join(', ')}</p>` : '';
@@ -39,7 +39,7 @@ export async function mountEditorialSports(container, slug, language, text) {
         `<li>${text(row.first)}${row.last === row.first ? '' : `–${text(row.last)}`} · ${text(row.team)}</li>`).join('')}</ul>` : '';
       return phases || qualified || ranks ? `<div><h3>${text(group.name)}</h3>${phases}${qualified}${ranks}</div>` : '';
     }).join('');
-    if (classes) container.insertAdjacentHTML('beforeend', `<section class="wrap editorial-sports"><h2>${copy.sports}</h2>${classes}</section>`);
+    if (classes) container.insertAdjacentHTML('beforeend', `<section class="faq-section editorial-sports"><div class="faq-inner"><div class="faq-heading"><h2>${copy.sports}</h2></div>${classes}</div></section>`);
   } catch {
     // Editorial publication remains readable while sports delivery is unavailable.
   }
