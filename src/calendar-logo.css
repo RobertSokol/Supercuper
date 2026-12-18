@@ -1,0 +1,10 @@
+.cup-card .cup-visual.cup-logo {
+  background: transparent;
+}
+.cup-card .cup-visual.cup-logo > img {
+  object-fit: contain;
+  object-position: center;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}

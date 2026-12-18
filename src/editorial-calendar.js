@@ -29,6 +29,8 @@ export function editorialCalendar(manifest, language, now = new Date()) {
     const status = entry.visibility !== 'published' ? 'archived' : ongoing ? 'ongoing' :
       expired ? 'completed' : 'upcoming';
     const imagePath = new RegExp('^/data/cups/' + entry.slug + '/media/[a-f0-9]{64}\\.webp$');
+    const logo = entry.card.logo;
+    const hasLogo = typeof logo?.url === 'string' && imagePath.test(logo.url);
     return {
       slug: entry.slug,
       conceptKey: entry.conceptKey,
@@ -39,7 +41,8 @@ export function editorialCalendar(manifest, language, now = new Date()) {
       ages: localized(entry.ages),
       format: (entry.formats ?? []).map(size => `${size}v${size}`).join(' · ') || localized(entry.card.sourceFormat),
       image: imagePath.test(entry.card.image.url) ? entry.card.image.url : undefined,
-      imageAlt: localized(entry.card.image.alt),
+      ...(hasLogo ? {logo: logo.url} : {}),
+      imageAlt: localized(hasLogo ? logo.alt : entry.card.image.alt),
       registration: entry.visibility === 'archived' ? 'closed' : entry.registration.status,
       lists: entry.lists,
       period,

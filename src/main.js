@@ -1,5 +1,6 @@
 import { loadDeliveredCup, loadTournamentManifest } from './cup-renderer/delivery.js';
 import './cup-renderer/style.css';
+import './calendar-logo.css';
 import { editorialCalendar } from './editorial-calendar.js';
 import { mountEditorialRegistration } from './editorial-registration.js';
 import { mountEditorialSports } from './editorial-sports.js';
